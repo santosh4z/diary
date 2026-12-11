@@ -53,8 +53,11 @@ data class Entry(
     val body: String = "",
     val tags: List<String> = emptyList(),
     val collection: String = "",
+    val mood: String = "",
     val favourite: Boolean = false,
+    val pinned: Boolean = false,
     val trashed: Boolean = false,
+    val revealAt: Long = 0L,
     val created: Long = System.currentTimeMillis(),
     val updated: Long = created
 ) {
@@ -64,8 +67,11 @@ data class Entry(
         put("body", body)
         put("tags", JSONArray(tags))
         put("collection", collection)
+        put("mood", mood)
         put("favourite", favourite)
+        put("pinned", pinned)
         put("trashed", trashed)
+        put("revealAt", revealAt)
         put("created", created)
         put("updated", updated)
     }.toString()
@@ -76,9 +82,18 @@ data class Entry(
             val t = o.optJSONArray("tags")
             val tagList = List(t?.length() ?: 0) { i -> t!!.getString(i) }
             return Entry(
-                o.getString("id"), o.optString("title"), o.optString("body"),
-                tagList, o.optString("collection"), o.optBoolean("favourite"),
-                o.optBoolean("trashed"), o.getLong("created"), o.optLong("updated")
+                id = o.getString("id"),
+                title = o.optString("title"),
+                body = o.optString("body"),
+                tags = tagList,
+                collection = o.optString("collection"),
+                mood = o.optString("mood"),
+                favourite = o.optBoolean("favourite"),
+                pinned = o.optBoolean("pinned"),
+                trashed = o.optBoolean("trashed"),
+                revealAt = o.optLong("revealAt"),
+                created = o.getLong("created"),
+                updated = o.optLong("updated")
             )
         }
     }
