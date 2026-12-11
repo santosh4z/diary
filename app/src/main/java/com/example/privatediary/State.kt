@@ -74,10 +74,10 @@ class AppState(ctx: Context) {
 
     fun setTimeout(v: Int) { timeoutSec = v; prefs.edit().putInt("timeout", v).apply() }
     fun setTheme(v: Int) { themeIdx = v; prefs.edit().putInt("theme", v).apply() }
-    fun setFontSize(v: Int) { fontSize = v; prefs.edit().putInt("font", v).apply() }
-    fun setShowPrompt(v: Boolean) { showPrompt = v; prefs.edit().putBoolean("prompt", v).apply() }
-    fun setSecure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
-    fun setNickname(v: String) { nickname = v; prefs.edit().putString("nick", v).apply() }
+    fun updateFontSize(v: Int) { fontSize = v; prefs.edit().putInt("font", v).apply() }
+    fun updateShowPrompt(v: Boolean) { showPrompt = v; prefs.edit().putBoolean("prompt", v).apply() }
+    fun updateSecure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
+    fun updateNickname(v: String) { nickname = v; prefs.edit().putString("nick", v).apply() }
 
     fun lockAll() {
         main.lock()
