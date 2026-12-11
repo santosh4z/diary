@@ -61,11 +61,23 @@ class AppState(ctx: Context) {
 
     var timeoutSec by mutableStateOf(prefs.getInt("timeout", 30))
         private set
+    var themeIdx by mutableStateOf(prefs.getInt("theme", 0))
+        private set
+    var fontSize by mutableStateOf(prefs.getInt("font", 16))
+        private set
+    var showPrompt by mutableStateOf(prefs.getBoolean("prompt", true))
+        private set
+    var secure by mutableStateOf(prefs.getBoolean("secure", true))
+        private set
+    var nickname by mutableStateOf(prefs.getString("nick", "") ?: "")
+        private set
 
-    fun setTimeout(sec: Int) {
-        timeoutSec = sec
-        prefs.edit().putInt("timeout", sec).apply()
-    }
+    fun setTimeout(v: Int) { timeoutSec = v; prefs.edit().putInt("timeout", v).apply() }
+    fun setTheme(v: Int) { themeIdx = v; prefs.edit().putInt("theme", v).apply() }
+    fun setFontSize(v: Int) { fontSize = v; prefs.edit().putInt("font", v).apply() }
+    fun setShowPrompt(v: Boolean) { showPrompt = v; prefs.edit().putBoolean("prompt", v).apply() }
+    fun setSecure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
+    fun setNickname(v: String) { nickname = v; prefs.edit().putString("nick", v).apply() }
 
     fun lockAll() {
         main.lock()
