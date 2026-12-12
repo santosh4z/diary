@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.Font
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -81,10 +82,9 @@ fun onAccent(p: Palette): Color = if (p.dark) Color(0xFF1E1B3A) else Color(0xFF4
 // Want a handwritten look? change SansSerif to FontFamily(android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL))
 val cuteFont: FontFamily = FontFamily.SansSerif
 
-private fun TextStyle.cute() = copy(
-    fontFamily = cuteFont,
-    lineHeight = (fontSize.value * 1.45f).sp,
-    letterSpacing = 0.3.sp
+val cuteFont = FontFamily(
+    Font(R.font.fredoka, FontWeight.Normal),
+    Font(R.font.fredoka, FontWeight.Bold)
 )
 
 private val base = Typography()
