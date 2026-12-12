@@ -53,7 +53,7 @@ fun LockScreen(title: String, subtitle: String, space: SpaceState) {
     val creating = !space.isSetUp
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(16.dp))
@@ -161,7 +161,7 @@ fun QuestRow(done: Boolean, text: String, reward: String) {
         spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "quest"
     )
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(22.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -220,8 +220,8 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
     )
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Appear(0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -436,10 +436,10 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         CuteField(
             query, { query = it }, "search title, text, #tags, date (2026-12-10)",
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
         )
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("All", "Favourites", "Pinned", "Trash").forEach {
@@ -449,7 +449,7 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
         if (moodsUsed.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 moodsUsed.forEach { m ->
@@ -460,7 +460,7 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
         if (collections.isNotEmpty() || allTags.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 collections.forEach { c ->
@@ -477,7 +477,7 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
         }
         LazyColumn(Modifier.weight(1f)) {
             items(list, key = { it.id }) { e ->
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) { EntryCard(e, onOpen) }
+                Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) { EntryCard(e, onOpen) }
             }
             item { Spacer(Modifier.height(80.dp)) }
         }
@@ -498,8 +498,8 @@ fun CalendarScreen(space: SpaceState, onStart: (Entry?) -> Unit, onOpen: (Entry)
     val recent = space.entries.filter { !it.trashed && !it.pinned }.sortedByDescending { it.created }.take(3)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         PixelWindow("calendar.exe") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -665,7 +665,7 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
 
     val fs = app.fontSize
 
-    Column(Modifier.fillMaxSize().cuteBg().padding(12.dp)) {
+    Column(Modifier.fillMaxSize().cuteBg().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).horizontalScroll(rememberScrollState()),
@@ -847,8 +847,8 @@ fun SettingsScreen(app: AppState) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         PixelWindow("look_and_feel.exe") {
             Text("theme", fontSize = 11.sp, color = p.soft)
