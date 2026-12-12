@@ -5,9 +5,10 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Sfx.init(applicationContext)
         state = AppState(applicationContext)
         if (state.secure) {
             window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -87,6 +89,7 @@ fun App(state: AppState) {
             } else {
                 MainUi(state)
             }
+            RewardHost(state)
         }
     }
 }
@@ -98,6 +101,7 @@ fun MainUi(app: AppState) {
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var notice by remember { mutableStateOf("") }
 
+    LaunchedEffect(Unit) { app.loadGame() }
     // Leaving the Private tab locks it again.
     LaunchedEffect(tab) { if (tab != 3) app.priv.lock() }
     LaunchedEffect(notice) {
@@ -115,54 +119,61 @@ fun MainUi(app: AppState) {
         }
     }
 
-    val target = editing
-    if (target != null) {
-        EditorScreen(app, target.space, target.entry) { editing = null }
-    } else {
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
-                    0 -> HomeScreen(app, { editing = EditTarget(app.main, it) }, { open(app.main, it) })
-                    1 -> JournalScreen(app.main) { open(app.main, it) }
-                    2 -> CalendarScreen(app.main) { open(app.main, it) }
-                    3 -> if (app.priv.unlocked) {
-                        Column(Modifier.fillMaxSize()) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "🔒 Private Space ✦", Modifier.weight(1f),
-                                    fontSize = 16.sp, color = p.ink
-                                )
-                                CuteChip("lock now", false) { app.priv.lock() }
+    Crossfade(targetState = editing, animationSpec = tween(250), label = "editor") { tgt ->
+        if (tgt != null) {
+            EditorScreen(app, tgt.space, tgt.entry) { editing = null }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Crossfade(targetState = tab, animationSpec = tween(250), label = "tabs") { t ->
+                        when (t) {
+                            0 -> HomeScreen(app, { editing = EditTarget(app.main, it) }, { open(app.main, it) })
+                            1 -> JournalScreen(app.main) { open(app.main, it) }
+                            2 -> CalendarScreen(
+                                app.main,
+                                onStart = { editing = EditTarget(app.main, it) },
+                                onOpen = { open(app.main, it) }
+                            )
+                            3 -> if (app.priv.unlocked) {
+                                Column(Modifier.fillMaxSize()) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "🔒 Private Space ✦", Modifier.weight(1f),
+                                            fontSize = 16.sp, color = p.ink
+                                        )
+                                        CuteChip("lock now", false) { app.priv.lock() }
+                                    }
+                                    JournalScreen(app.priv) { open(app.priv, it) }
+                                }
+                            } else {
+                                LockScreen("Private Space", "Lock 2 · a different passphrase", app.priv)
                             }
-                            JournalScreen(app.priv) { open(app.priv, it) }
+                            else -> SettingsScreen(app)
                         }
-                    } else {
-                        LockScreen("Private Space", "Lock 2 · a different passphrase", app.priv)
                     }
-                    else -> SettingsScreen(app)
-                }
 
-                if (tab == 1 || (tab == 3 && app.priv.unlocked)) {
-                    CuteButton(
-                        "＋ new",
-                        { editing = EditTarget(if (tab == 1) app.main else app.priv, null) },
-                        Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                    )
+                    if (tab == 1 || (tab == 3 && app.priv.unlocked)) {
+                        CuteButton(
+                            "＋ new",
+                            { editing = EditTarget(if (tab == 1) app.main else app.priv, null) },
+                            Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                        )
+                    }
+                    if (notice.isNotEmpty()) {
+                        Box(
+                            Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                                .clip(RoundedCornerShape(50))
+                                .border(2.dp, p.border, RoundedCornerShape(50))
+                                .background(p.card)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) { Text(notice, fontSize = 12.sp, color = p.ink) }
+                    }
                 }
-                if (notice.isNotEmpty()) {
-                    Box(
-                        Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
-                            .clip(RoundedCornerShape(50))
-                            .border(2.dp, p.border, RoundedCornerShape(50))
-                            .background(p.card)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) { Text(notice, fontSize = 12.sp, color = p.ink) }
-                }
+                BottomBar(tab) { tab = it }
             }
-            BottomBar(tab) { tab = it }
         }
     }
 }
@@ -179,7 +190,7 @@ fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
             Column(
                 Modifier.clip(RoundedCornerShape(12.dp))
                     .background(if (tab == i) p.card else Color.Transparent)
-                    .clickable { onTab(i) }
+                    .bouncyClick { onTab(i) }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
