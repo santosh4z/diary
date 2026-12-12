@@ -1,8 +1,17 @@
 package com.example.privatediary
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +31,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
@@ -171,6 +182,38 @@ fun Modifier.cuteBg(): Modifier {
     return this.background(Brush.verticalGradient(listOf(p.bg, p.bg2)))
 }
 
+/** Squishy press animation + soft pop sound. */
+@Composable
+fun Modifier.bouncyClick(enabled: Boolean = true, onClick: () -> Unit): Modifier {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.92f else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "press"
+    )
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(interactionSource = src, indication = null, enabled = enabled) {
+            Sfx.pop()
+            onClick()
+        }
+}
+
+/** Fades + slides content in after a small staggered delay. */
+@Composable
+fun Appear(index: Int, content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(index * 80L)
+        shown = true
+    }
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { it / 6 } + expandVertically(tween(400))
+    ) { content() }
+}
+
 // ---------- cute building blocks ----------
 
 @Composable
@@ -182,14 +225,13 @@ fun PixelWindow(
 ) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val click = if (onClick != null) Modifier.clickable { onClick() } else Modifier
+    val m = if (onClick != null) modifier.bouncyClick { onClick() } else modifier
     Column(
-        modifier
+        m
             .fillMaxWidth()
             .clip(shape)
             .border(2.dp, p.border, shape)
             .background(p.card)
-            .then(click)
     ) {
         Row(
             Modifier.fillMaxWidth().background(p.bar).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -211,10 +253,10 @@ fun CuteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     val shape = RoundedCornerShape(50)
     Box(
         modifier
+            .bouncyClick(enabled = enabled, onClick = onClick)
             .clip(shape)
             .border(2.dp, p.border, shape)
             .background(if (enabled) p.accent2 else p.soft)
-            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -228,10 +270,10 @@ fun CuteChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
         Modifier
+            .bouncyClick(onClick = onClick)
             .clip(shape)
             .border(1.5.dp, p.border, shape)
             .background(if (selected) p.accent2 else p.card)
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Text(text, fontSize = 12.sp, color = if (selected) onAccent(p) else p.ink)
@@ -277,4 +319,56 @@ fun CuteField(
         keyboardOptions = if (password) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
         modifier = modifier
     )
+}
+
+// ---------- coin reward toast ----------
+
+@Composable
+fun RewardHost(app: AppState) {
+    val p = LocalPalette.current
+    val current = app.toasts.firstOrNull()
+    var visible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(current) {
+        if (current != null) {
+            Sfx.play(if (current.levelUp) Sfx.LEVEL else Sfx.COIN)
+            visible = true
+            delay(2300)
+            visible = false
+            delay(400)
+            app.popToast()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().padding(top = 56.dp), contentAlignment = Alignment.TopCenter) {
+        AnimatedVisibility(
+            visible = visible && current != null,
+            enter = fadeIn(tween(250)) +
+                slideInVertically(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) { -it },
+            exit = fadeOut(tween(300)) + slideOutVertically(tween(300)) { -it }
+        ) {
+            val spin by rememberInfiniteTransition(label = "toastcoin").animateFloat(
+                0f, 360f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "spin"
+            )
+            val shape = RoundedCornerShape(50)
+            Row(
+                Modifier.clip(shape).border(2.dp, p.border, shape).background(p.card)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (current?.levelUp == true) "🎉" else "🪙",
+                    fontSize = 26.sp,
+                    modifier = Modifier.graphicsLayer { rotationY = spin; cameraDistance = 14f * density }
+                )
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(current?.label ?: "", fontSize = 12.sp, color = p.soft)
+                    if ((current?.coins ?: 0) > 0) {
+                        Text("+${current?.coins} coins", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
+                    }
+                }
+            }
+        }
+    }
 }
