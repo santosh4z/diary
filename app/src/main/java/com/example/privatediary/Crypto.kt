@@ -153,6 +153,26 @@ class Vault(private val dir: File) {
         File(dir, "$id.enc").delete()
     }
 
+    fun saveBlob(name: String, text: String) {
+        val k = key ?: return
+        dir.mkdirs()
+        writeAtomic(
+            File(dir, name),
+            Crypto.encrypt(k, text.toByteArray(Charsets.UTF_8))
+        )
+    }
+
+    fun loadBlob(name: String): String? {
+        val k = key ?: return null
+        val f = File(dir, name)
+        if (!f.exists()) return null
+        return try {
+            String(Crypto.decrypt(k, f.readBytes()), Charsets.UTF_8)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun writeAtomic(target: File, data: ByteArray) {
         val tmp = File(dir, target.name + ".tmp")
         FileOutputStream(tmp).use {
