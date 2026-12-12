@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,7 +32,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.Font
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -78,13 +78,16 @@ val LocalPalette = staticCompositionLocalOf { Palettes[0] }
 
 fun onAccent(p: Palette): Color = if (p.dark) Color(0xFF1E1B3A) else Color(0xFF4A2A55)
 
-// Built-in rounded-friendly sans font (no font files needed).
-// Want a handwritten look? change SansSerif to FontFamily(android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL))
-val cuteFont: FontFamily = FontFamily.SansSerif
-
+// Fredoka: needs app/src/main/res/font/fredoka.ttf
 val cuteFont = FontFamily(
     Font(R.font.fredoka, FontWeight.Normal),
     Font(R.font.fredoka, FontWeight.Bold)
+)
+
+private fun TextStyle.cute() = copy(
+    fontFamily = cuteFont,
+    lineHeight = (fontSize.value * 1.45f).sp,
+    letterSpacing = 0.3.sp
 )
 
 private val base = Typography()
