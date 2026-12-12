@@ -137,7 +137,7 @@ fun MainUi(app: AppState) {
                             3 -> if (app.priv.unlocked) {
                                 Column(Modifier.fillMaxSize()) {
                                     Row(
-                                        Modifier.fillMaxWidth().padding(12.dp),
+                                        Modifier.fillMaxWidth().padding(18.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
@@ -183,7 +183,7 @@ fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
     val p = LocalPalette.current
     val items = listOf("🏠" to "home", "📖" to "diary", "🌙" to "days", "🔒" to "private", "⚙️" to "settings")
     Row(
-        Modifier.fillMaxWidth().background(p.bar).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().background(p.bar).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         items.forEachIndexed { i, item ->
@@ -195,7 +195,7 @@ fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(item.first, fontSize = 20.sp)
-                Text(item.second, fontSize = 9.sp, color = p.barText)
+                Text(item.second, fontSize = 10.sp, color = p.barText)
             }
         }
     }
