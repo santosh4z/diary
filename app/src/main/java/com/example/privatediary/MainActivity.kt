@@ -151,6 +151,7 @@ fun MainUi(app: AppState) {
                             } else {
                                 LockScreen("Private Space", "Lock 2 · a different passphrase", app.priv)
                             }
+                            5 -> PetsScreen(app)
                             else -> SettingsScreen(app)
                         }
                     }
@@ -181,17 +182,19 @@ fun MainUi(app: AppState) {
 @Composable
 fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
     val p = LocalPalette.current
-    val items = listOf("🏠" to "home", "📖" to "diary", "🌙" to "days", "🔒" to "private", "⚙️" to "settings")
+    val items = listOf("🏠" to "home", "📖" to "diary", "🌙" to "days", "🔒" to "private", "🐾" to "pets", "⚙️" to "settings")
+    val ids = listOf(0, 1, 2, 3, 5, 4)
     Row(
         Modifier.fillMaxWidth().background(p.bar).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        items.forEachIndexed { i, item ->
+        items.forEachIndexed { idx, item ->
+        val i = ids[idx]
             Column(
                 Modifier.clip(RoundedCornerShape(12.dp))
                     .background(if (tab == i) p.card else Color.Transparent)
                     .bouncyClick { onTab(i) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(item.first, fontSize = 20.sp)
