@@ -80,6 +80,9 @@ class AppState(ctx: Context) {
         private set
     var toasts by mutableStateOf(listOf<Reward>())
         private set
+    var pets by mutableStateOf(PetData())
+        private set
+    private var petsLoaded = false
 
     init {
         applySound()
@@ -105,6 +108,59 @@ class AppState(ctx: Context) {
 
     fun loadGame() {
         game = GameData.fromJson(main.vault.loadBlob("game.dat"))
+        pets = PetData.fromJson(main.vault.loadBlob("pets.dat")).decayed()
+        petsLoaded = true
+    }
+
+    private fun saveGame() {
+        main.vault.saveBlob("game.dat", game.toJson())
+    }
+
+    fun savePets() {
+        if (petsLoaded) main.vault.saveBlob("pets.dat", pets.toJson())
+    }
+
+    private fun mutatePets(f: (PetData) -> PetData) {
+        if (!petsLoaded) return
+        pets = f(pets.decayed())
+    }
+
+    fun buyPet(id: String): Boolean {
+        val info = petById(id) ?: return false
+        if (!petsLoaded || id in pets.owned || game.coins < info.price) return false
+        game = game.copy(coins = game.coins - info.price)
+        mutatePets { it.copy(owned = it.owned + id, active = if (it.active.isEmpty()) id else it.active) }
+        saveGame()
+        savePets()
+        return true
+    }
+
+    fun selectPet(id: String) {
+        mutatePets { it.copy(active = id) }
+        savePets()
+    }
+
+    fun feedPet(): Boolean {
+        if (!petsLoaded || pets.active.isEmpty() || game.coins < 2) return false
+        game = game.copy(coins = game.coins - 2)
+        mutatePets { it.copy(hunger = (it.hunger + 30).coerceAtMost(100), joy = (it.joy + 5).coerceAtMost(100)) }
+        saveGame()
+        savePets()
+        return true
+    }
+
+    fun playPet() {
+        mutatePets { it.copy(joy = (it.joy + 12).coerceAtMost(100), hunger = (it.hunger - 3).coerceAtLeast(0)) }
+        savePets()
+    }
+
+    fun tapPet() {
+        mutatePets { it.copy(joy = (it.joy + 2).coerceAtMost(100)) }
+    }
+
+    fun joyBoost() {
+        mutatePets { it.copy(joy = (it.joy + 4).coerceAtMost(100)) }
+        savePets()
     }
 
     fun afterMainSave() {
@@ -121,9 +177,12 @@ class AppState(ctx: Context) {
     }
 
     fun lockAll() {
+        if (main.unlocked) savePets()
         main.lock()
         priv.lock()
         game = GameData()
+        pets = PetData()
+        petsLoaded = false
         toasts = emptyList()
     }
 }
