@@ -77,24 +77,26 @@ val LocalPalette = staticCompositionLocalOf { Palettes[0] }
 
 fun onAccent(p: Palette): Color = if (p.dark) Color(0xFF1E1B3A) else Color(0xFF4A2A55)
 
-private val mono = FontFamily.Monospace
+// Built-in rounded-friendly sans font (no font files needed).
+// Want a handwritten look? change SansSerif to FontFamily(android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL))
+val cuteFont: FontFamily = FontFamily.SansSerif
+
+private fun TextStyle.cute() = copy(
+    fontFamily = cuteFont,
+    lineHeight = (fontSize.value * 1.45f).sp,
+    letterSpacing = 0.3.sp
+)
+
 private val base = Typography()
 val cuteTypography = Typography(
-    displayLarge = base.displayLarge.copy(fontFamily = mono),
-    displayMedium = base.displayMedium.copy(fontFamily = mono),
-    displaySmall = base.displaySmall.copy(fontFamily = mono),
-    headlineLarge = base.headlineLarge.copy(fontFamily = mono),
-    headlineMedium = base.headlineMedium.copy(fontFamily = mono),
-    headlineSmall = base.headlineSmall.copy(fontFamily = mono),
-    titleLarge = base.titleLarge.copy(fontFamily = mono),
-    titleMedium = base.titleMedium.copy(fontFamily = mono),
-    titleSmall = base.titleSmall.copy(fontFamily = mono),
-    bodyLarge = base.bodyLarge.copy(fontFamily = mono),
-    bodyMedium = base.bodyMedium.copy(fontFamily = mono),
-    bodySmall = base.bodySmall.copy(fontFamily = mono),
-    labelLarge = base.labelLarge.copy(fontFamily = mono),
-    labelMedium = base.labelMedium.copy(fontFamily = mono),
-    labelSmall = base.labelSmall.copy(fontFamily = mono)
+    displayLarge = base.displayLarge.cute(), displayMedium = base.displayMedium.cute(),
+    displaySmall = base.displaySmall.cute(), headlineLarge = base.headlineLarge.cute(),
+    headlineMedium = base.headlineMedium.cute(), headlineSmall = base.headlineSmall.cute(),
+    titleLarge = base.titleLarge.cute(), titleMedium = base.titleMedium.cute(),
+    titleSmall = base.titleSmall.cute(), bodyLarge = base.bodyLarge.cute(),
+    bodyMedium = base.bodyMedium.cute(), bodySmall = base.bodySmall.cute(),
+    labelLarge = base.labelLarge.cute(), labelMedium = base.labelMedium.cute(),
+    labelSmall = base.labelSmall.cute()
 )
 
 @Composable
@@ -234,7 +236,7 @@ fun PixelWindow(
             .background(p.card)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(p.bar).padding(horizontal = 10.dp, vertical = 5.dp),
+            Modifier.fillMaxWidth().background(p.bar).padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -243,7 +245,7 @@ fun PixelWindow(
             )
             Text("–  □  ✕", color = p.barText, fontSize = 12.sp)
         }
-        Column(Modifier.padding(12.dp)) { content() }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { content() }
     }
 }
 
@@ -257,7 +259,7 @@ fun CuteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .clip(shape)
             .border(2.dp, p.border, shape)
             .background(if (enabled) p.accent2 else p.soft)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .padding(horizontal = 20.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = onAccent(p), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -274,7 +276,7 @@ fun CuteChip(text: String, selected: Boolean, onClick: () -> Unit) {
             .clip(shape)
             .border(1.5.dp, p.border, shape)
             .background(if (selected) p.accent2 else p.card)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(text, fontSize = 12.sp, color = if (selected) onAccent(p) else p.ink)
     }
