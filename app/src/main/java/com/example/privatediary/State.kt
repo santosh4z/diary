@@ -58,6 +58,7 @@ class AppState(ctx: Context) {
     val main = SpaceState(Vault(File(root, "main")))
     val priv = SpaceState(Vault(File(root, "private")))
     var skipNextLock = false
+    var promptTyped = false
 
     var timeoutSec by mutableStateOf(prefs.getInt("timeout", 30))
         private set
@@ -71,6 +72,27 @@ class AppState(ctx: Context) {
         private set
     var nickname by mutableStateOf(prefs.getString("nick", "") ?: "")
         private set
+    var soundOn by mutableStateOf(prefs.getBoolean("sound", true))
+        private set
+    var soundVol by mutableStateOf(prefs.getInt("vol", 2))
+        private set
+    var game by mutableStateOf(GameData())
+        private set
+    var toasts by mutableStateOf(listOf<Reward>())
+        private set
+
+    init {
+        applySound()
+    }
+
+    private fun applySound() {
+        Sfx.enabled = soundOn
+        Sfx.volume = when (soundVol) {
+            1 -> 0.35f
+            3 -> 1f
+            else -> 0.7f
+        }
+    }
 
     fun setTimeout(v: Int) { timeoutSec = v; prefs.edit().putInt("timeout", v).apply() }
     fun setTheme(v: Int) { themeIdx = v; prefs.edit().putInt("theme", v).apply() }
@@ -78,9 +100,30 @@ class AppState(ctx: Context) {
     fun updateShowPrompt(v: Boolean) { showPrompt = v; prefs.edit().putBoolean("prompt", v).apply() }
     fun updateSecure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
     fun updateNickname(v: String) { nickname = v; prefs.edit().putString("nick", v).apply() }
+    fun updateSoundOn(v: Boolean) { soundOn = v; prefs.edit().putBoolean("sound", v).apply(); applySound() }
+    fun updateSoundVol(v: Int) { soundVol = v; prefs.edit().putInt("vol", v).apply(); applySound() }
+
+    fun loadGame() {
+        game = GameData.fromJson(main.vault.loadBlob("game.dat"))
+    }
+
+    fun afterMainSave() {
+        val (g, rewards) = Game.evaluate(game, main.entries)
+        if (rewards.isNotEmpty()) {
+            game = g
+            main.vault.saveBlob("game.dat", g.toJson())
+            toasts = toasts + rewards
+        }
+    }
+
+    fun popToast() {
+        toasts = toasts.drop(1)
+    }
 
     fun lockAll() {
         main.lock()
         priv.lock()
+        game = GameData()
+        toasts = emptyList()
     }
 }
