@@ -156,10 +156,7 @@ class Vault(private val dir: File) {
     fun saveBlob(name: String, text: String) {
         val k = key ?: return
         dir.mkdirs()
-        writeAtomic(
-            File(dir, name),
-            Crypto.encrypt(k, text.toByteArray(Charsets.UTF_8))
-        )
+        writeAtomic(File(dir, name), Crypto.encrypt(k, text.toByteArray(Charsets.UTF_8)))
     }
 
     fun loadBlob(name: String): String? {
@@ -173,6 +170,45 @@ class Vault(private val dir: File) {
         }
     }
 
+    /** Re-encrypts everything into a new folder, then swaps folders. Safe if interrupted (see recover). */
+    fun changePassphrase(oldPass: CharArray, newPass: CharArray): Boolean {
+        try {
+            if (!unlock(oldPass)) return false
+            val k = key ?: return false
+            val parent = dir.parentFile ?: return false
+            val tmp = File(parent, dir.name + "_new")
+            val old = File(parent, dir.name + "_old")
+            tmp.deleteRecursively()
+            old.deleteRecursively()
+            tmp.mkdirs()
+            val salt = Crypto.randomBytes(16)
+            val nk = Crypto.deriveKey(newPass, salt)
+            dir.listFiles()?.forEach { f ->
+                if (f.isFile && f.name != "check.bin" && !f.name.endsWith(".tmp")) {
+                    val plain = Crypto.decrypt(k, f.readBytes())
+                    FileOutputStream(File(tmp, f.name)).use {
+                        it.write(Crypto.encrypt(nk, plain))
+                        it.fd.sync()
+                    }
+                }
+            }
+            FileOutputStream(File(tmp, "check.bin")).use {
+                it.write(salt + Crypto.encrypt(nk, "OK".toByteArray()))
+                it.fd.sync()
+            }
+            if (!dir.renameTo(old)) return false
+            if (!tmp.renameTo(dir)) {
+                old.renameTo(dir)
+                return false
+            }
+            old.deleteRecursively()
+            key = nk
+            return true
+        } catch (e: Exception) {
+            return false
+        }
+    }
+
     private fun writeAtomic(target: File, data: ByteArray) {
         val tmp = File(dir, target.name + ".tmp")
         FileOutputStream(tmp).use {
@@ -183,6 +219,26 @@ class Vault(private val dir: File) {
             tmp.toPath(), target.toPath(),
             StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE
         )
+    }
+
+    companion object {
+        /** Call at startup: finishes or cleans up an interrupted passphrase change. */
+        fun recover(dir: File) {
+            val parent = dir.parentFile ?: return
+            val tmp = File(parent, dir.name + "_new")
+            val old = File(parent, dir.name + "_old")
+            if (!dir.exists()) {
+                if (tmp.exists() && File(tmp, "check.bin").exists()) {
+                    tmp.renameTo(dir)
+                } else if (old.exists()) {
+                    old.renameTo(dir)
+                }
+            }
+            if (dir.exists()) {
+                tmp.deleteRecursively()
+                old.deleteRecursively()
+            }
+        }
     }
 }
 
