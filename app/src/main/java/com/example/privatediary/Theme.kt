@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.example.privatediary
 
 import androidx.compose.animation.AnimatedVisibility
@@ -7,12 +9,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -20,11 +24,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,6 +43,9 @@ import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 class Palette(
     val name: String,
@@ -78,28 +87,24 @@ val LocalPalette = staticCompositionLocalOf { Palettes[0] }
 
 fun onAccent(p: Palette): Color = if (p.dark) Color(0xFF1E1B3A) else Color(0xFF4A2A55)
 
-// Fredoka: needs app/src/main/res/font/fredoka.ttf
-val cuteFont = FontFamily(
-    Font(R.font.fredoka, FontWeight.Normal),
-    Font(R.font.fredoka, FontWeight.Bold)
-)
-
-private fun TextStyle.cute() = copy(
-    fontFamily = cuteFont,
-    lineHeight = (fontSize.value * 1.45f).sp,
-    letterSpacing = 0.3.sp
-)
-
+private val mono = FontFamily.Monospace
 private val base = Typography()
 val cuteTypography = Typography(
-    displayLarge = base.displayLarge.cute(), displayMedium = base.displayMedium.cute(),
-    displaySmall = base.displaySmall.cute(), headlineLarge = base.headlineLarge.cute(),
-    headlineMedium = base.headlineMedium.cute(), headlineSmall = base.headlineSmall.cute(),
-    titleLarge = base.titleLarge.cute(), titleMedium = base.titleMedium.cute(),
-    titleSmall = base.titleSmall.cute(), bodyLarge = base.bodyLarge.cute(),
-    bodyMedium = base.bodyMedium.cute(), bodySmall = base.bodySmall.cute(),
-    labelLarge = base.labelLarge.cute(), labelMedium = base.labelMedium.cute(),
-    labelSmall = base.labelSmall.cute()
+    displayLarge = base.displayLarge.copy(fontFamily = mono),
+    displayMedium = base.displayMedium.copy(fontFamily = mono),
+    displaySmall = base.displaySmall.copy(fontFamily = mono),
+    headlineLarge = base.headlineLarge.copy(fontFamily = mono),
+    headlineMedium = base.headlineMedium.copy(fontFamily = mono),
+    headlineSmall = base.headlineSmall.copy(fontFamily = mono),
+    titleLarge = base.titleLarge.copy(fontFamily = mono),
+    titleMedium = base.titleMedium.copy(fontFamily = mono),
+    titleSmall = base.titleSmall.copy(fontFamily = mono),
+    bodyLarge = base.bodyLarge.copy(fontFamily = mono),
+    bodyMedium = base.bodyMedium.copy(fontFamily = mono),
+    bodySmall = base.bodySmall.copy(fontFamily = mono),
+    labelLarge = base.labelLarge.copy(fontFamily = mono),
+    labelMedium = base.labelMedium.copy(fontFamily = mono),
+    labelSmall = base.labelSmall.copy(fontFamily = mono)
 )
 
 @Composable
@@ -181,12 +186,6 @@ val Templates = listOf(
         "Dear future me,\n\nRight now I'm feeling…\n\nI hope that by the time you read this…\n\nLove,\nme\n")
 )
 
-@Composable
-fun Modifier.cuteBg(): Modifier {
-    val p = LocalPalette.current
-    return this.background(Brush.verticalGradient(listOf(p.bg, p.bg2)))
-}
-
 /** Squishy press animation + soft pop sound. */
 @Composable
 fun Modifier.bouncyClick(enabled: Boolean = true, onClick: () -> Unit): Modifier {
@@ -219,6 +218,58 @@ fun Appear(index: Int, content: @Composable () -> Unit) {
     ) { content() }
 }
 
+// ---------- animated dreamy sky ----------
+
+@Composable
+fun DreamBackground(animated: Boolean) {
+    val p = LocalPalette.current
+    val phase: State<Float> = if (animated) {
+        rememberInfiniteTransition(label = "sky").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(40000, easing = LinearEasing)), label = "ph"
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+    val stars = remember {
+        val r = kotlin.random.Random(5)
+        List(48) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat() * 1.6f) }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val a = (phase.value * 2.0 * PI).toFloat()
+        drawRect(Brush.verticalGradient(listOf(p.bg, p.bg2)))
+        val br = w * 0.8f
+        val c1 = Offset(w * 0.15f + 50f * sin(a), h * 0.12f + 40f * cos(a))
+        val c2 = Offset(w * 0.9f + 40f * cos(a), h * 0.45f + 50f * sin(a))
+        val c3 = Offset(w * 0.3f + 60f * sin(a), h * 0.95f + 30f * cos(a))
+        drawCircle(
+            Brush.radialGradient(listOf(p.accent.copy(alpha = 0.40f), Color.Transparent), center = c1, radius = br),
+            radius = br, center = c1
+        )
+        drawCircle(
+            Brush.radialGradient(listOf(p.accent2.copy(alpha = 0.35f), Color.Transparent), center = c2, radius = br),
+            radius = br, center = c2
+        )
+        drawCircle(
+            Brush.radialGradient(listOf(p.bar.copy(alpha = 0.55f), Color.Transparent), center = c3, radius = br),
+            radius = br, center = c3
+        )
+        val sc = if (p.dark) Color.White else p.accent
+        val base = if (p.dark) 0.9f else 0.55f
+        for (s in stars) {
+            val tw = 0.3f + 0.7f * (0.5f + 0.5f * sin(a * 20f + s[2] * 6.2832f))
+            val x = s[0] * w
+            val y = s[1] * h
+            val r = s[3] * density * 2f
+            val col = sc.copy(alpha = tw * base)
+            drawLine(col, Offset(x - r, y), Offset(x + r, y), 1.5f)
+            drawLine(col, Offset(x, y - r), Offset(x, y + r), 1.5f)
+            drawCircle(col, r * 0.35f, Offset(x, y))
+        }
+    }
+}
+
 // ---------- cute building blocks ----------
 
 @Composable
@@ -229,26 +280,38 @@ fun PixelWindow(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     val m = if (onClick != null) modifier.bouncyClick { onClick() } else modifier
     Column(
-        m
-            .fillMaxWidth()
+        m.fillMaxWidth()
+            .drawBehind {
+                val o = 5.dp.toPx()
+                drawRoundRect(
+                    p.border.copy(alpha = 0.35f),
+                    topLeft = Offset(o, o), size = size, cornerRadius = CornerRadius(12.dp.toPx())
+                )
+            }
             .clip(shape)
             .border(2.dp, p.border, shape)
-            .background(p.card)
+            .background(p.card.copy(alpha = 0.95f))
     ) {
         Row(
-            Modifier.fillMaxWidth().background(p.bar).padding(horizontal = 12.dp, vertical = 7.dp),
+            Modifier.fillMaxWidth()
+                .background(Brush.horizontalGradient(listOf(p.bar, p.accent2.copy(alpha = 0.55f))))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 "♡ $title", Modifier.weight(1f),
                 color = p.barText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1
             )
-            Text("–  □  ✕", color = p.barText, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).border(1.5.dp, p.barText, CircleShape))
+                }
+            }
         }
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { content() }
+        Column(Modifier.padding(12.dp)) { content() }
     }
 }
 
@@ -261,8 +324,11 @@ fun CuteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .bouncyClick(enabled = enabled, onClick = onClick)
             .clip(shape)
             .border(2.dp, p.border, shape)
-            .background(if (enabled) p.accent2 else p.soft)
-            .padding(horizontal = 20.dp, vertical = 11.dp),
+            .background(
+                if (enabled) Brush.horizontalGradient(listOf(p.accent2, p.accent))
+                else Brush.horizontalGradient(listOf(p.soft, p.soft))
+            )
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = onAccent(p), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -278,8 +344,8 @@ fun CuteChip(text: String, selected: Boolean, onClick: () -> Unit) {
             .bouncyClick(onClick = onClick)
             .clip(shape)
             .border(1.5.dp, p.border, shape)
-            .background(if (selected) p.accent2 else p.card)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .background(if (selected) p.accent2 else p.card.copy(alpha = 0.9f))
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Text(text, fontSize = 12.sp, color = if (selected) onAccent(p) else p.ink)
     }
@@ -288,12 +354,15 @@ fun CuteChip(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun PixelBar(fraction: Float, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier.fillMaxWidth().height(12.dp).clip(shape)
             .border(2.dp, p.border, shape).background(p.bg)
     ) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(p.accent2))
+        Box(
+            Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
+                .background(Brush.horizontalGradient(listOf(p.accent2, p.accent)))
+        )
     }
 }
 
@@ -313,6 +382,7 @@ fun CuteField(
     password: Boolean = false,
     textStyle: TextStyle = LocalTextStyle.current
 ) {
+    val p = LocalPalette.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -320,6 +390,10 @@ fun CuteField(
         singleLine = singleLine,
         shape = RoundedCornerShape(14.dp),
         textStyle = textStyle,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = p.card.copy(alpha = 0.65f),
+            unfocusedContainerColor = p.card.copy(alpha = 0.5f)
+        ),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = if (password) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
         modifier = modifier
