@@ -17,10 +17,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,7 +56,7 @@ fun LockScreen(title: String, subtitle: String, space: SpaceState) {
     val creating = !space.isSetUp
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(16.dp))
@@ -154,6 +157,22 @@ fun RowScope.Stat(emoji: String, value: String, label: String) {
 }
 
 @Composable
+fun StatPill(icon: String, value: String, label: String, modifier: Modifier = Modifier, iconMod: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(shape).border(2.dp, p.border, shape)
+            .background(Brush.verticalGradient(listOf(p.card, p.bar.copy(alpha = 0.5f))))
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = 22.sp, modifier = iconMod)
+        Text(value, fontWeight = FontWeight.Bold, color = p.ink, fontSize = 16.sp)
+        Text(label, fontSize = 10.sp, color = p.soft)
+    }
+}
+
+@Composable
 fun QuestRow(done: Boolean, text: String, reward: String) {
     val p = LocalPalette.current
     val scale by animateFloatAsState(
@@ -161,7 +180,7 @@ fun QuestRow(done: Boolean, text: String, reward: String) {
         spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "quest"
     )
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(22.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -184,7 +203,7 @@ fun QuestRow(done: Boolean, text: String, reward: String) {
 // ---------------------------------------------------------------- home
 
 @Composable
-fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit) {
+fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit, onSettings: () -> Unit) {
     val p = LocalPalette.current
     val live = app.main.entries.filter { !it.trashed }
     val zone = ZoneId.systemDefault()
@@ -219,9 +238,31 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
         0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "spin"
     )
 
+    val prompt = remember { todaysPrompt() }
+    var typed by remember { mutableStateOf(if (app.promptTyped || !app.showPrompt) prompt else "") }
+    LaunchedEffect(Unit) {
+        if (app.showPrompt && !app.promptTyped) {
+            app.promptTyped = true
+            delay(1100)
+            for (i in 1..prompt.length) {
+                typed = prompt.substring(0, i)
+                if (prompt[i - 1] != ' ') {
+                    Sfx.play(Sfx.KEY, 0.5f, 0.9f + Random.nextFloat() * 0.25f)
+                }
+                delay(48)
+            }
+            Sfx.play(Sfx.DING, 0.5f)
+        }
+    }
+    val bubble = if (app.showPrompt) {
+        typed + (if (typed.length < prompt.length) "▌" else "")
+    } else {
+        "$greet ♡"
+    }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Appear(0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,107 +270,57 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
                     painterResource(R.drawable.logo),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(60.dp).clip(CircleShape).border(2.dp, p.border, CircleShape)
+                    modifier = Modifier.size(52.dp).clip(CircleShape).border(2.dp, p.border, CircleShape)
                 )
                 Spacer(Modifier.width(12.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         greet + (if (nick.isEmpty()) "" else ", $nick") + " ✦",
-                        fontWeight = FontWeight.Bold, fontSize = 17.sp, color = p.ink
+                        fontWeight = FontWeight.Bold, fontSize = 16.sp, color = p.ink
                     )
                     Text(
                         java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date()),
                         fontSize = 12.sp, color = p.soft
                     )
                 }
+                CuteChip("⚙", false) { onSettings() }
             }
         }
 
-        if (app.showPrompt) {
-            Appear(1) {
-                val prompt = remember { todaysPrompt() }
-                var typed by remember { mutableStateOf(if (app.promptTyped) prompt else "") }
-                val bump = remember { Animatable(0f) }
-                LaunchedEffect(Unit) {
-                    if (!app.promptTyped) {
-                        app.promptTyped = true
-                        delay(900)
-                        for (i in 1..prompt.length) {
-                            typed = prompt.substring(0, i)
-                            if (prompt[i - 1] != ' ') {
-                                Sfx.play(Sfx.KEY, 0.5f, 0.9f + Random.nextFloat() * 0.25f)
-                            }
-                            launch {
-                                bump.snapTo(-6f)
-                                bump.animateTo(
-                                    0f,
-                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                                )
-                            }
-                            delay(48)
-                        }
-                        Sfx.play(Sfx.DING, 0.5f)
-                    }
-                }
-                PixelWindow("today's_prompt.txt") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painterResource(R.drawable.typewriter),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(72.dp)
-                                .graphicsLayer { translationY = bump.value; rotationZ = bump.value * 0.3f }
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(2.dp, p.border, RoundedCornerShape(10.dp))
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            typed + if (typed.length < prompt.length) "▌" else "",
-                            Modifier.weight(1f).heightIn(min = 60.dp),
-                            color = p.ink
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    CuteButton("✎ Write about it", {
-                        onStart(Entry(title = "", body = todaysPrompt() + "\n\n"))
-                    })
-                }
-            }
-        }
+        Appear(1) { PetScene(app, speech = bubble, height = 260.dp, petSize = 180.dp) }
 
         Appear(2) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CuteButton("✎ New entry", { onStart(null) })
-                CuteButton("🎲 Random memory", {
-                    live.filter { !isSealed(it) }.randomOrNull()?.let { onOpen(it) }
+                if (app.showPrompt) {
+                    CuteButton("✎ Write about it", {
+                        onStart(Entry(title = "", body = prompt + "\n\n"))
+                    })
+                }
+                CuteButton("🐾 Dig up a memory", {
+                    val e = live.filter { !isSealed(it) }.randomOrNull()
+                    if (e != null) {
+                        Sfx.play(Sfx.POP, 0.7f, 1.5f)
+                        onOpen(e)
+                    }
                 })
             }
         }
 
         Appear(3) {
-            PixelWindow("coin_wallet.exe") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "🪙", fontSize = 38.sp,
-                        modifier = Modifier.graphicsLayer { rotationY = spin; cameraDistance = 16f * density }
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("$coinsShown", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = p.ink)
-                        Text("coins", fontSize = 11.sp, color = p.soft)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("🔥 $streak", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.ink)
-                        Text("day streak", fontSize = 10.sp, color = p.soft)
-                        Text("best ${g.best}", fontSize = 10.sp, color = p.soft)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("LVL ${g.level()}  ·  ${g.total % 100}/100 XP", fontWeight = FontWeight.Bold, color = p.ink, fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatPill(
+                    "🪙", "$coinsShown", "coins", Modifier.weight(1f),
+                    Modifier.graphicsLayer { rotationY = spin; cameraDistance = 16f * density }
+                )
+                StatPill("🔥", "$streak", "day streak", Modifier.weight(1f))
+                StatPill("⭐", "LVL ${g.level()}", "${g.total % 100}/100 xp", Modifier.weight(1f))
+            }
+        }
+
+        Appear(4) {
+            PixelWindow("quests.exe") {
                 PixelBar(xpShown)
-                Spacer(Modifier.height(12.dp))
-                Text("today's quests", fontSize = 11.sp, color = p.soft)
+                Spacer(Modifier.height(10.dp))
                 QuestRow(wordsToday >= CHECKIN_WORDS, "✍️ Write $CHECKIN_WORDS words", "+10")
                 QuestRow(wordsToday >= GOAL_WORDS, "📖 Reach $GOAL_WORDS words ($wordsToday)", "+15")
                 QuestRow(moodToday, "😊 Log a mood", "+3")
@@ -359,13 +350,13 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Coins never go away. Missing a day only resets the streak ♡",
+                    "Coins never go away. Missing a day only resets the streak ♡  Best streak: ${g.best}",
                     fontSize = 10.sp, color = p.soft
                 )
             }
         }
 
-        Appear(4) {
+        Appear(5) {
             PixelWindow("my_profile.exe") {
                 Row(Modifier.fillMaxWidth()) {
                     Stat("📖", "${live.size}", "entries")
@@ -381,7 +372,7 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
         }
 
         if (pinned.isNotEmpty()) {
-            Appear(5) {
+            Appear(6) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionLabel("✦ pinned")
                     pinned.forEach { EntryCard(it, onOpen) }
@@ -389,7 +380,7 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
             }
         }
         if (live.isEmpty()) {
-            Text("Your diary is empty. Tap “New entry” to write your first page ♡", color = p.soft, fontSize = 13.sp)
+            Text("Your diary is empty. Tap the ✎ button to write your first page ♡", color = p.soft, fontSize = 13.sp)
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -405,6 +396,7 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
     var tag by remember { mutableStateOf<String?>(null) }
     var mood by remember { mutableStateOf<String?>(null) }
     var coll by remember { mutableStateOf<String?>(null) }
+    var confirmEmpty by remember { mutableStateOf(false) }
     val activeTag = tag
     val activeMood = mood
     val activeColl = coll
@@ -432,24 +424,28 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
     val allTags = space.entries.flatMap { it.tags }.distinct().sorted()
     val collections = space.entries.map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
     val moodsUsed = space.entries.map { it.mood }.filter { it.isNotBlank() }.distinct()
+    val trashCount = space.entries.count { it.trashed }
 
     Column(Modifier.fillMaxSize()) {
         CuteField(
             query, { query = it }, "search title, text, #tags, date (2026-12-10)",
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
         )
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("All", "Favourites", "Pinned", "Trash").forEach {
                 CuteChip(it, filter == it) { filter = it }
             }
+            if (filter == "Trash" && trashCount > 0) {
+                CuteChip("🗑 empty trash ($trashCount)", false) { confirmEmpty = true }
+            }
         }
         if (moodsUsed.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 moodsUsed.forEach { m ->
@@ -460,7 +456,7 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
         if (collections.isNotEmpty() || allTags.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 collections.forEach { c ->
@@ -477,10 +473,36 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
         }
         LazyColumn(Modifier.weight(1f)) {
             items(list, key = { it.id }) { e ->
-                Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) { EntryCard(e, onOpen) }
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { EntryCard(e, onOpen) }
             }
-            item { Spacer(Modifier.height(80.dp)) }
+            item { Spacer(Modifier.height(24.dp)) }
         }
+    }
+
+    if (confirmEmpty) {
+        AlertDialog(
+            onDismissRequest = { confirmEmpty = false },
+            title = { Text("Empty trash?") },
+            text = { Text("$trashCount entries will be deleted forever.") },
+            confirmButton = {
+                TextButton(onClick = { space.emptyTrash(); confirmEmpty = false }) { Text("Delete forever") }
+            },
+            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+// ---------------------------------------------------------------- diary hub (list + calendar)
+
+@Composable
+fun DiaryHub(space: SpaceState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit) {
+    var mode by remember { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CuteChip("📖 list", mode == 0) { mode = 0 }
+            CuteChip("🌙 calendar", mode == 1) { mode = 1 }
+        }
+        if (mode == 0) JournalScreen(space, onOpen) else CalendarScreen(space, onStart, onOpen)
     }
 }
 
@@ -498,8 +520,8 @@ fun CalendarScreen(space: SpaceState, onStart: (Entry?) -> Unit, onOpen: (Entry)
     val recent = space.entries.filter { !it.trashed && !it.pinned }.sortedByDescending { it.created }.take(3)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PixelWindow("calendar.exe") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -576,7 +598,7 @@ fun CalendarScreen(space: SpaceState, onStart: (Entry?) -> Unit, onOpen: (Entry)
             SectionLabel("✦ recent")
             recent.forEach { EntryCard(it, onOpen) }
         }
-        Spacer(Modifier.height(80.dp))
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -593,7 +615,7 @@ fun typedChar(old: String, new: String): Char? {
 fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () -> Unit) {
     val p = LocalPalette.current
     val id = remember { initial?.id ?: UUID.randomUUID().toString() }
-    val created = remember { initial?.created ?: System.currentTimeMillis() }
+    var createdAt by remember { mutableStateOf(initial?.created ?: System.currentTimeMillis()) }
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var body by remember { mutableStateOf(initial?.body ?: "") }
     var tags by remember { mutableStateOf(initial?.tags?.joinToString(", ") ?: "") }
@@ -606,8 +628,10 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
     var status by remember { mutableStateOf("") }
     var more by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var cheer by remember { mutableStateOf("") }
     var bumpTick by remember { mutableStateOf(0) }
     val bump = remember { Animatable(0f) }
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(bumpTick) {
         if (bumpTick > 0) {
@@ -618,8 +642,14 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
             )
         }
     }
+    LaunchedEffect(cheer) {
+        if (cheer.isNotEmpty()) {
+            delay(2500)
+            cheer = ""
+        }
+    }
 
-    fun sig() = listOf(title, body, tags, collection, mood, fav, pinned, trashed, revealAt)
+    fun sig() = listOf(title, body, tags, collection, mood, fav, pinned, trashed, revealAt, createdAt)
         .joinToString("\u0001")
 
     fun hasContent() = title.isNotBlank() || body.isNotBlank()
@@ -636,7 +666,7 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
         pinned = pinned,
         trashed = trashed,
         revealAt = revealAt,
-        created = created,
+        created = createdAt,
         updated = System.currentTimeMillis()
     )
 
@@ -647,6 +677,12 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
             status = "Saved ✓"
             if (space === app.main) app.afterMainSave()
         }
+    }
+
+    // Saves right before the app locks or goes to the background.
+    DisposableEffect(Unit) {
+        app.flushHook = { saveNow() }
+        onDispose { app.flushHook = null }
     }
 
     // Autosave one second after you stop typing.
@@ -665,7 +701,7 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
 
     val fs = app.fontSize
 
-    Column(Modifier.fillMaxSize().cuteBg().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).horizontalScroll(rememberScrollState()),
@@ -675,7 +711,7 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
                 CuteChip("‹ back", false) { saveNow(); onClose() }
                 CuteChip(if (fav) "★" else "☆", fav) { fav = !fav }
                 CuteChip(if (pinned) "📌 pinned" else "📌", pinned) { pinned = !pinned }
-                CuteChip("✦ tags & more", more) { more = !more }
+                CuteChip("✦ more", more) { more = !more }
                 Text(status, fontSize = 11.sp, color = p.soft)
             }
             Spacer(Modifier.width(8.dp))
@@ -705,6 +741,14 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
                 CuteField(tags, { tags = it }, "tags, comma, separated", Modifier.weight(1f))
             }
             Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CuteChip("◀", false) { createdAt -= 86_400_000L }
+                Text("📅 ${fmtDay(createdAt)}", fontSize = 12.sp, color = p.ink)
+                CuteChip("▶", false) {
+                    if (createdAt + 86_400_000L <= System.currentTimeMillis()) createdAt += 86_400_000L
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 if (revealAt > System.currentTimeMillis()) "💌 sealed until ${fmtDay(revealAt)}" else "💌 seal as a letter until…",
                 fontSize = 11.sp, color = p.soft
@@ -724,17 +768,21 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
         Spacer(Modifier.height(6.dp))
         CuteField(
             body,
-            { new ->
+            { n ->
                 val old = body
-                body = new
-                if (new.length > old.length) {
-                    when (typedChar(old, new)) {
+                body = n
+                if (n.length > old.length) {
+                    when (typedChar(old, n)) {
                         '\n' -> Sfx.carriageReturn()
                         ' ' -> Sfx.space()
                         else -> Sfx.key()
                     }
+                    if (app.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     bumpTick++
-                } else if (new.length < old.length) {
+                    val wOld = wordCount(old)
+                    val wNew = wordCount(n)
+                    if (wNew > 0 && wNew / 50 > wOld / 50) cheer = "✨ $wNew words!"
+                } else if (n.length < old.length) {
                     Sfx.back()
                 }
             },
@@ -749,7 +797,11 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("${wordCount(body)} words · ${body.length} chars", fontSize = 11.sp, color = p.soft)
+            PetBuddy(app, 46.dp, Modifier.graphicsLayer { translationY = bump.value })
+            Text(
+                if (cheer.isNotEmpty()) cheer else "${wordCount(body)} words · ${body.length} chars",
+                fontSize = 11.sp, color = if (cheer.isNotEmpty()) p.ink else p.soft
+            )
             CuteChip("⧉ duplicate", false) {
                 if (hasContent()) {
                     saveNow()
@@ -801,12 +853,57 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
 // ---------------------------------------------------------------- settings
 
 @Composable
-fun SettingsScreen(app: AppState) {
+fun ChangePassDialog(title: String, space: SpaceState, onClose: (String?) -> Unit) {
+    var old by remember { mutableStateOf("") }
+    var n1 by remember { mutableStateOf("") }
+    var n2 by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose(null) },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CuteField(old, { old = it }, "current passphrase", Modifier.fillMaxWidth(), password = true)
+                CuteField(n1, { n1 = it }, "new passphrase (8+)", Modifier.fillMaxWidth(), password = true)
+                CuteField(n2, { n2 = it }, "repeat new passphrase", Modifier.fillMaxWidth(), password = true)
+                if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    if (n1.length < 8) {
+                        err = "New passphrase needs 8+ characters."
+                    } else if (n1 != n2) {
+                        err = "New passphrases don't match."
+                    } else {
+                        busy = true
+                        err = ""
+                        scope.launch {
+                            val ok = space.changePass(old.toCharArray(), n1.toCharArray())
+                            busy = false
+                            if (ok) onClose("Passphrase changed ♡") else err = "Current passphrase is wrong."
+                        }
+                    }
+                }
+            ) { Text(if (busy) "working…" else "Change") }
+        },
+        dismissButton = { TextButton(onClick = { if (!busy) onClose(null) }) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun SettingsScreen(app: AppState, onBack: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var msg by remember { mutableStateOf("") }
     var nick by remember { mutableStateOf(app.nickname) }
+    var changing by remember { mutableStateOf(0) }
+    var confirmImport by remember { mutableStateOf(false) }
 
     val exporter = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -847,9 +944,15 @@ fun SettingsScreen(app: AppState) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CuteChip("‹ home", false) { onBack() }
+            Spacer(Modifier.width(10.dp))
+            Text("settings ✦", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
+        }
+
         PixelWindow("look_and_feel.exe") {
             Text("theme", fontSize = 11.sp, color = p.soft)
             Row(
@@ -877,12 +980,23 @@ fun SettingsScreen(app: AppState) {
                 Text("Show daily prompt", Modifier.weight(1f), color = p.ink)
                 Switch(checked = app.showPrompt, onCheckedChange = { app.updateShowPrompt(it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Animated sky", color = p.ink)
+                    Text("Turn off to save battery.", color = p.soft, fontSize = 10.sp)
+                }
+                Switch(checked = app.animBg, onCheckedChange = { app.updateAnimBg(it) })
+            }
         }
 
-        PixelWindow("sound_fx.exe") {
+        PixelWindow("sound_and_touch.exe") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Typewriter & coin sounds", Modifier.weight(1f), color = p.ink)
                 Switch(checked = app.soundOn, onCheckedChange = { app.updateSoundOn(it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Typing buzz (haptics)", Modifier.weight(1f), color = p.ink)
+                Switch(checked = app.haptics, onCheckedChange = { app.updateHaptics(it) })
             }
             Spacer(Modifier.height(8.dp))
             Text("volume", fontSize = 11.sp, color = p.soft)
@@ -918,12 +1032,22 @@ fun SettingsScreen(app: AppState) {
                 Switch(checked = app.secure, onCheckedChange = { app.updateSecure(it) })
             }
             Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CuteChip("🔑 change Lock 1 passphrase", false) { changing = 1 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CuteChip("🔑 change Lock 2 passphrase", false) {
+                    if (app.priv.isSetUp) changing = 2 else msg = "Open the Private tab once to set up Lock 2 first."
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             CuteButton("🔒 Lock now", { app.lockAll() })
         }
 
         PixelWindow("backup.exe") {
             Text(
-                "Your backup stays encrypted with your passphrases (it includes your coins). Keep it somewhere safe. " +
+                "Your backup stays encrypted with your passphrases (it includes your coins and pet). Keep it somewhere safe. " +
                     "Importing replaces everything currently in the app.",
                 fontSize = 12.sp, color = p.soft
             )
@@ -933,10 +1057,7 @@ fun SettingsScreen(app: AppState) {
                     app.skipNextLock = true
                     exporter.launch("private-diary-backup.zip")
                 })
-                CuteButton("Import", {
-                    app.skipNextLock = true
-                    importer.launch(arrayOf("*/*"))
-                })
+                CuteButton("Import", { confirmImport = true })
             }
             if (msg.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -947,7 +1068,7 @@ fun SettingsScreen(app: AppState) {
         PixelWindow("privacy_notes.txt") {
             Text(
                 "• No internet permission, accounts, ads or tracking.\n" +
-                    "• Entries and coins are encrypted (AES-256-GCM) with keys from your passphrases. " +
+                    "• Entries, coins and your pet are encrypted (AES-256-GCM) with keys from your passphrases. " +
                     "The two locks use different keys.\n" +
                     "• Forgotten passphrases cannot be recovered. There is no backdoor.\n" +
                     "• Protects against casual access and a lost locked phone. It cannot protect against " +
@@ -958,5 +1079,30 @@ fun SettingsScreen(app: AppState) {
             )
         }
         Spacer(Modifier.height(16.dp))
+    }
+
+    if (changing != 0) {
+        ChangePassDialog(
+            if (changing == 1) "Change Lock 1 passphrase" else "Change Lock 2 passphrase",
+            if (changing == 1) app.main else app.priv
+        ) { result ->
+            if (result != null) msg = result
+            changing = 0
+        }
+    }
+    if (confirmImport) {
+        AlertDialog(
+            onDismissRequest = { confirmImport = false },
+            title = { Text("Replace everything?") },
+            text = { Text("Importing a backup replaces ALL current entries, coins and pet. Export a backup first if unsure.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmImport = false
+                    app.skipNextLock = true
+                    importer.launch(arrayOf("*/*"))
+                }) { Text("Choose backup") }
+            },
+            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } }
+        )
     }
 }
