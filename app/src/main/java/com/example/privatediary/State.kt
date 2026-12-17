@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
+import kotlin.random.Random
 
 class SpaceState(val vault: Vault) {
     var unlocked by mutableStateOf(false)
@@ -29,6 +31,13 @@ class SpaceState(val vault: Vault) {
         return ok
     }
 
+    suspend fun changePass(old: CharArray, fresh: CharArray): Boolean {
+        val wasUnlocked = unlocked
+        val ok = withContext(Dispatchers.Default) { vault.changePassphrase(old, fresh) }
+        if (!wasUnlocked) vault.lock()
+        return ok
+    }
+
     fun lock() {
         vault.lock()
         unlocked = false
@@ -45,6 +54,11 @@ class SpaceState(val vault: Vault) {
         entries = entries.filter { it.id != id }
     }
 
+    fun emptyTrash() {
+        entries.filter { it.trashed }.forEach { vault.delete(it.id) }
+        entries = entries.filter { !it.trashed }
+    }
+
     fun afterImport() {
         lock()
         isSetUp = vault.isSetUp()
@@ -55,10 +69,17 @@ class AppState(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     val root = File(ctx.filesDir, "diary")
     val importTmp = File(ctx.filesDir, "diary_import")
+
+    private val recovered = run {
+        Vault.recover(File(root, "main"))
+        Vault.recover(File(root, "private"))
+    }
+
     val main = SpaceState(Vault(File(root, "main")))
     val priv = SpaceState(Vault(File(root, "private")))
     var skipNextLock = false
     var promptTyped = false
+    var flushHook: (() -> Unit)? = null
 
     var timeoutSec by mutableStateOf(prefs.getInt("timeout", 30))
         private set
@@ -76,13 +97,14 @@ class AppState(ctx: Context) {
         private set
     var soundVol by mutableStateOf(prefs.getInt("vol", 2))
         private set
+    var haptics by mutableStateOf(prefs.getBoolean("haptics", true))
+        private set
+    var animBg by mutableStateOf(prefs.getBoolean("animbg", true))
+        private set
     var game by mutableStateOf(GameData())
         private set
     var toasts by mutableStateOf(listOf<Reward>())
         private set
-    var pets by mutableStateOf(PetData())
-        private set
-    private var petsLoaded = false
 
     init {
         applySound()
@@ -105,69 +127,24 @@ class AppState(ctx: Context) {
     fun updateNickname(v: String) { nickname = v; prefs.edit().putString("nick", v).apply() }
     fun updateSoundOn(v: Boolean) { soundOn = v; prefs.edit().putBoolean("sound", v).apply(); applySound() }
     fun updateSoundVol(v: Int) { soundVol = v; prefs.edit().putInt("vol", v).apply(); applySound() }
+    fun updateHaptics(v: Boolean) { haptics = v; prefs.edit().putBoolean("haptics", v).apply() }
+    fun updateAnimBg(v: Boolean) { animBg = v; prefs.edit().putBoolean("animbg", v).apply() }
+
+    // ---------------- game + pet ----------------
 
     fun loadGame() {
         game = GameData.fromJson(main.vault.loadBlob("game.dat"))
-        pets = PetData.fromJson(main.vault.loadBlob("pets.dat")).decayed()
-        petsLoaded = true
     }
 
-    private fun saveGame() {
-        main.vault.saveBlob("game.dat", game.toJson())
-    }
-
-    fun savePets() {
-        if (petsLoaded) main.vault.saveBlob("pets.dat", pets.toJson())
-    }
-
-    private fun mutatePets(f: (PetData) -> PetData) {
-        if (!petsLoaded) return
-        pets = f(pets.decayed())
-    }
-
-    fun buyPet(id: String): Boolean {
-        val info = petById(id) ?: return false
-        if (!petsLoaded || id in pets.owned || game.coins < info.price) return false
-        game = game.copy(coins = game.coins - info.price)
-        mutatePets { it.copy(owned = it.owned + id, active = if (it.active.isEmpty()) id else it.active) }
-        saveGame()
-        savePets()
-        return true
-    }
-
-    fun selectPet(id: String) {
-        mutatePets { it.copy(active = id) }
-        savePets()
-    }
-
-    fun feedPet(): Boolean {
-        if (!petsLoaded || pets.active.isEmpty() || game.coins < 2) return false
-        game = game.copy(coins = game.coins - 2)
-        mutatePets { it.copy(hunger = (it.hunger + 30).coerceAtMost(100), joy = (it.joy + 5).coerceAtMost(100)) }
-        saveGame()
-        savePets()
-        return true
-    }
-
-    fun playPet() {
-        mutatePets { it.copy(joy = (it.joy + 12).coerceAtMost(100), hunger = (it.hunger - 3).coerceAtLeast(0)) }
-        savePets()
-    }
-
-    fun tapPet() {
-        mutatePets { it.copy(joy = (it.joy + 2).coerceAtMost(100)) }
-    }
-
-    fun joyBoost() {
-        mutatePets { it.copy(joy = (it.joy + 4).coerceAtMost(100)) }
-        savePets()
+    private fun commit(g: GameData) {
+        game = g
+        main.vault.saveBlob("game.dat", g.toJson())
     }
 
     fun afterMainSave() {
         val (g, rewards) = Game.evaluate(game, main.entries)
         if (rewards.isNotEmpty()) {
-            game = g
-            main.vault.saveBlob("game.dat", g.toJson())
+            commit(g)
             toasts = toasts + rewards
         }
     }
@@ -176,13 +153,57 @@ class AppState(ctx: Context) {
         toasts = toasts.drop(1)
     }
 
+    fun feedPet(cost: Int, full: Int, joyAdd: Int): Boolean {
+        val g = game
+        if (g.coins < cost) return false
+        val now = System.currentTimeMillis()
+        commit(
+            g.copy(
+                coins = g.coins - cost,
+                fullness = minOf(100, g.fullNow(now) + full),
+                joy = minOf(100, g.joyNow(now) + joyAdd),
+                petTick = now
+            )
+        )
+        return true
+    }
+
+    fun buyAcc(id: Int, cost: Int): Boolean {
+        val g = game
+        if ((g.owned and (1 shl id)) != 0) return true
+        if (g.coins < cost) return false
+        commit(g.copy(coins = g.coins - cost, owned = g.owned or (1 shl id), worn = id))
+        return true
+    }
+
+    fun wearAcc(id: Int) {
+        val g = game
+        commit(g.copy(worn = if (g.worn == id) 0 else id))
+    }
+
+    fun setSpecies(i: Int) { commit(game.copy(species = i)) }
+    fun setPetColor(i: Int) { commit(game.copy(petColor = i)) }
+    fun renamePet(name: String) { commit(game.copy(petName = name.trim().ifBlank { "Mochi" }.take(14))) }
+
+    fun petPet() {
+        val g = game
+        val now = System.currentTimeMillis()
+        val today = LocalDate.now().toEpochDay()
+        var ng = g.copy(fullness = g.fullNow(now), joy = minOf(100, g.joyNow(now) + 4), petTick = now)
+        if (g.petDay != today) {
+            val gift = 1 + Random.nextInt(3)
+            ng = ng.copy(petDay = today, coins = ng.coins + gift, total = ng.total + gift)
+            toasts = toasts + Reward("🐾 ${g.petName} brought you a gift", gift)
+            commit(ng)
+        } else {
+            game = ng
+        }
+    }
+
     fun lockAll() {
-        if (main.unlocked) savePets()
         main.lock()
         priv.lock()
         game = GameData()
-        pets = PetData()
-        petsLoaded = false
         toasts = emptyList()
     }
 }
