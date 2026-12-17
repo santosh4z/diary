@@ -6,23 +6,30 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private lateinit var state: AppState
@@ -46,7 +53,7 @@ class MainActivity : ComponentActivity() {
             }
             SideEffect {
                 window.statusBarColor = p.bg.toArgb()
-                window.navigationBarColor = p.bar.toArgb()
+                window.navigationBarColor = p.bg2.toArgb()
                 WindowCompat.getInsetsController(window, window.decorView)?.let {
                     it.isAppearanceLightStatusBars = !p.dark
                     it.isAppearanceLightNavigationBars = !p.dark
@@ -58,6 +65,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Save anything being typed BEFORE the vault can lock.
+        state.flushHook?.invoke()
         if (state.skipNextLock) {
             state.skipNextLock = false
             leftAt = 0L
@@ -83,7 +92,8 @@ class EditTarget(val space: SpaceState, val entry: Entry?)
 fun App(state: AppState) {
     val p = LocalPalette.current
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = p.ink) {
-        Box(Modifier.fillMaxSize().cuteBg()) {
+        Box(Modifier.fillMaxSize()) {
+            DreamBackground(state.animBg)
             if (!state.main.unlocked) {
                 LockScreen("Private Diary", "Lock 1 · your diary passphrase", state.main)
             } else {
@@ -97,26 +107,17 @@ fun App(state: AppState) {
 @Composable
 fun MainUi(app: AppState) {
     val p = LocalPalette.current
+    // tabs: 0 home, 1 diary, 2 pet, 3 private, 4 settings
     var tab by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<EditTarget?>(null) }
-    var notice by remember { mutableStateOf("") }
+    var sealedAsk by remember { mutableStateOf<Pair<SpaceState, Entry>?>(null) }
 
     LaunchedEffect(Unit) { app.loadGame() }
     // Leaving the Private tab locks it again.
     LaunchedEffect(tab) { if (tab != 3) app.priv.lock() }
-    LaunchedEffect(notice) {
-        if (notice.isNotEmpty()) {
-            delay(2500)
-            notice = ""
-        }
-    }
 
     fun open(space: SpaceState, e: Entry) {
-        if (isSealed(e)) {
-            notice = "💌 This letter opens on ${fmtDay(e.revealAt)}"
-        } else {
-            editing = EditTarget(space, e)
-        }
+        if (isSealed(e)) sealedAsk = Pair(space, e) else editing = EditTarget(space, e)
     }
 
     Crossfade(targetState = editing, animationSpec = tween(250), label = "editor") { tgt ->
@@ -127,17 +128,22 @@ fun MainUi(app: AppState) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Crossfade(targetState = tab, animationSpec = tween(250), label = "tabs") { t ->
                         when (t) {
-                            0 -> HomeScreen(app, { editing = EditTarget(app.main, it) }, { open(app.main, it) })
-                            1 -> JournalScreen(app.main) { open(app.main, it) }
-                            2 -> CalendarScreen(
-                                app.main,
-                                onStart = { editing = EditTarget(app.main, it) },
-                                onOpen = { open(app.main, it) }
+                            0 -> HomeScreen(
+                                app,
+                                { editing = EditTarget(app.main, it) },
+                                { open(app.main, it) },
+                                { tab = 4 }
                             )
+                            1 -> DiaryHub(
+                                app.main,
+                                { editing = EditTarget(app.main, it) },
+                                { open(app.main, it) }
+                            )
+                            2 -> PetScreen(app)
                             3 -> if (app.priv.unlocked) {
                                 Column(Modifier.fillMaxSize()) {
                                     Row(
-                                        Modifier.fillMaxWidth().padding(18.dp),
+                                        Modifier.fillMaxWidth().padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
@@ -151,55 +157,97 @@ fun MainUi(app: AppState) {
                             } else {
                                 LockScreen("Private Space", "Lock 2 · a different passphrase", app.priv)
                             }
-                            5 -> PetsScreen(app)
-                            else -> SettingsScreen(app)
+                            else -> SettingsScreen(app) { tab = 0 }
                         }
                     }
-
-                    if (tab == 1 || (tab == 3 && app.priv.unlocked)) {
-                        CuteButton(
-                            "＋ new",
-                            { editing = EditTarget(if (tab == 1) app.main else app.priv, null) },
-                            Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                        )
-                    }
-                    if (notice.isNotEmpty()) {
-                        Box(
-                            Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
-                                .clip(RoundedCornerShape(50))
-                                .border(2.dp, p.border, RoundedCornerShape(50))
-                                .background(p.card)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) { Text(notice, fontSize = 12.sp, color = p.ink) }
-                    }
                 }
-                BottomBar(tab) { tab = it }
+                Dock(tab, { tab = it }) {
+                    editing = EditTarget(if (tab == 3 && app.priv.unlocked) app.priv else app.main, null)
+                }
             }
         }
+    }
+
+    val ask = sealedAsk
+    if (ask != null) {
+        AlertDialog(
+            onDismissRequest = { sealedAsk = null },
+            title = { Text("💌 Sealed letter") },
+            text = { Text("This letter opens on ${fmtDay(ask.second.revealAt)}. Open it early? That unseals it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val e = ask.second.copy(revealAt = 0L)
+                    ask.first.save(e)
+                    sealedAsk = null
+                    editing = EditTarget(ask.first, e)
+                }) { Text("Open early") }
+            },
+            dismissButton = { TextButton(onClick = { sealedAsk = null }) { Text("Keep sealed") } }
+        )
     }
 }
 
 @Composable
-fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
+fun RowScope.DockItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val items = listOf("🏠" to "home", "📖" to "diary", "🌙" to "days", "🔒" to "private", "🐾" to "pets", "⚙️" to "settings")
-    val ids = listOf(0, 1, 2, 3, 5, 4)
-    Row(
-        Modifier.fillMaxWidth().background(p.bar).padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+    val sel by animateFloatAsState(
+        if (selected) 1f else 0f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "dock"
+    )
+    Column(
+        Modifier.weight(1f)
+            .clip(RoundedCornerShape(18.dp))
+            .background(p.accent2.copy(alpha = 0.55f * sel))
+            .bouncyClick { onClick() }
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        items.forEachIndexed { idx, item ->
-        val i = ids[idx]
-            Column(
-                Modifier.clip(RoundedCornerShape(12.dp))
-                    .background(if (tab == i) p.card else Color.Transparent)
-                    .bouncyClick { onTab(i) }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(item.first, fontSize = 20.sp)
-                Text(item.second, fontSize = 10.sp, color = p.barText)
+        Text(icon, fontSize = 20.sp, modifier = Modifier.graphicsLayer { scaleX = 1f + 0.2f * sel; scaleY = 1f + 0.2f * sel })
+        Text(label, fontSize = 9.sp, color = p.ink.copy(alpha = 0.55f + 0.45f * sel))
+    }
+}
+
+@Composable
+fun Dock(tab: Int, onTab: (Int) -> Unit, onNew: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(28.dp)
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        1f, 1.08f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
+    )
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth()
+                .drawBehind {
+                    val o = 4.dp.toPx()
+                    drawRoundRect(
+                        p.border.copy(alpha = 0.35f),
+                        topLeft = Offset(o, o), size = size, cornerRadius = CornerRadius(28.dp.toPx())
+                    )
+                }
+                .clip(shape)
+                .border(2.dp, p.border, shape)
+                .background(Brush.horizontalGradient(listOf(p.card.copy(alpha = 0.97f), p.bar.copy(alpha = 0.9f))))
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DockItem("🏠", "home", tab == 0) { onTab(0) }
+            DockItem("📖", "diary", tab == 1) { onTab(1) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.offset(y = (-10).dp).size(54.dp)
+                        .graphicsLayer { scaleX = pulse; scaleY = pulse }
+                        .clip(CircleShape)
+                        .border(3.dp, p.border, CircleShape)
+                        .background(Brush.linearGradient(listOf(p.accent2, p.accent)))
+                        .bouncyClick { onNew() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✎", fontSize = 24.sp, color = onAccent(p))
+                }
             }
+            DockItem("🐾", "pet", tab == 2) { onTab(2) }
+            DockItem("🔒", "private", tab == 3) { onTab(3) }
         }
     }
 }
