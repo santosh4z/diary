@@ -132,7 +132,8 @@ fun MainUi(app: AppState) {
                                 app,
                                 { editing = EditTarget(app.main, it) },
                                 { open(app.main, it) },
-                                { tab = 4 }
+                                { tab = 4 },
+                                { tab = 2 }
                             )
                             1 -> DiaryHub(
                                 app.main,
