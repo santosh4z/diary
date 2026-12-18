@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,11 +204,18 @@ fun QuestRow(done: Boolean, text: String, reward: String) {
 // ---------------------------------------------------------------- home
 
 @Composable
-fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(
+    app: AppState,
+    onStart: (Entry?) -> Unit,
+    onOpen: (Entry) -> Unit,
+    onSettings: () -> Unit,
+    onPet: () -> Unit = {}
+) {
     val p = LocalPalette.current
     val live = app.main.entries.filter { !it.trashed }
     val zone = ZoneId.systemDefault()
-    val today = LocalDate.now().toEpochDay()
+    val todayDate = LocalDate.now()
+    val today = todayDate.toEpochDay()
     val g = app.game
     val hour = LocalTime.now().hour
     val greet = when {
@@ -219,128 +227,141 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
     val nick = app.nickname.trim()
     val words = live.sumOf { wordCount(it.body) }
     val favs = live.count { it.favourite }
-    val moods = live.sortedByDescending { it.created }.map { it.mood }.filter { it.isNotBlank() }.take(7)
-    val todays = live.filter { entryDay(it) == today }
-    val wordsToday = todays.sumOf { wordCount(it.body) }
-    val moodToday = todays.any { it.mood.isNotBlank() }
+    val wordsToday = live.filter { entryDay(it) == today }.sumOf { wordCount(it.body) }
     val streak = g.liveStreak(today)
-    val days = (6 downTo 0).map { LocalDate.now().minusDays(it.toLong()) }
+    val days = (6 downTo 0).map { todayDate.minusDays(it.toLong()) }
     val perDay = days.map { d ->
         live.filter { Instant.ofEpochMilli(it.created).atZone(zone).toLocalDate() == d }
             .sumOf { wordCount(it.body) }
     }
     val pinned = live.filter { it.pinned }.sortedByDescending { it.created }
-
-    val coinsShown by animateIntAsState(g.coins, tween(900), label = "coins")
-    val xpShown by animateFloatAsState(g.levelProgress(), tween(900), label = "xp")
-    val goalShown by animateFloatAsState((wordsToday / GOAL_WORDS.toFloat()).coerceAtMost(1f), tween(700), label = "goal")
-    val spin by rememberInfiniteTransition(label = "wallet").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "spin"
+    val recent = live.filter { !it.pinned }.sortedByDescending { it.created }.take(5)
+    val memory = live.filter { e ->
+        val d = Instant.ofEpochMilli(e.created).atZone(zone).toLocalDate()
+        d.monthValue == todayDate.monthValue && d.dayOfMonth == todayDate.dayOfMonth && d.year < todayDate.year
+    }.maxByOrNull { it.created }
+    val goalShown by animateFloatAsState(
+        (wordsToday / GOAL_WORDS.toFloat()).coerceIn(0f, 1f), tween(700), label = "goal"
     )
-
-    val prompt = remember { todaysPrompt() }
-    var typed by remember { mutableStateOf(if (app.promptTyped || !app.showPrompt) prompt else "") }
-    LaunchedEffect(Unit) {
-        if (app.showPrompt && !app.promptTyped) {
-            app.promptTyped = true
-            delay(1100)
-            for (i in 1..prompt.length) {
-                typed = prompt.substring(0, i)
-                if (prompt[i - 1] != ' ') {
-                    Sfx.play(Sfx.KEY, 0.5f, 0.9f + Random.nextFloat() * 0.25f)
-                }
-                delay(48)
-            }
-            Sfx.play(Sfx.DING, 0.5f)
-        }
-    }
-    val bubble = if (app.showPrompt) {
-        typed + (if (typed.length < prompt.length) "▌" else "")
-    } else {
-        "$greet ♡"
-    }
+    var promptIdx by remember { mutableStateOf(0) }
+    val prompt = Prompts[((today + promptIdx) % Prompts.size).toInt()]
+    val cardShape = RoundedCornerShape(10.dp)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Appear(0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painterResource(R.drawable.logo),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(52.dp).clip(CircleShape).border(2.dp, p.border, CircleShape)
-                )
-                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        greet + (if (nick.isEmpty()) "" else ", $nick") + " ✦",
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp, color = p.ink
+                        java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault())
+                            .format(java.util.Date()).uppercase(),
+                        fontSize = 11.sp, color = p.soft, letterSpacing = 1.5.sp,
+                        fontWeight = FontWeight.Bold
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date()),
-                        fontSize = 12.sp, color = p.soft
+                        greet.replaceFirstChar { it.uppercase() } + (if (nick.isEmpty()) "" else ", $nick"),
+                        fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.ink
                     )
                 }
                 CuteChip("⚙", false) { onSettings() }
             }
         }
 
-        Appear(1) { PetScene(app, speech = bubble, height = 260.dp, petSize = 180.dp) }
+        Appear(1) {
+            Column(
+                Modifier.fillMaxWidth().clip(cardShape)
+                    .border(1.dp, p.border.copy(alpha = 0.5f), cardShape)
+                    .background(p.card).padding(18.dp)
+            ) {
+                Text(
+                    "TODAY'S PAGE", fontSize = 10.sp, color = p.soft,
+                    letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (app.showPrompt) prompt else "What's on your mind today?",
+                    fontSize = 21.sp, fontStyle = FontStyle.Italic,
+                    lineHeight = 28.sp, color = p.ink
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CuteButton("✎ Write", {
+                        onStart(if (app.showPrompt) Entry(title = "", body = prompt + "\n\n") else null)
+                    })
+                    if (app.showPrompt) CuteChip("↻", false) { promptIdx++ }
+                    CuteChip("🎲 memory", false) {
+                        val e = live.filter { !isSealed(it) }.randomOrNull()
+                        if (e != null) {
+                            Sfx.play(Sfx.POP, 0.7f, 1.5f)
+                            onOpen(e)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                        .background(p.border.copy(alpha = 0.2f))
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(goalShown).fillMaxHeight().background(p.accent)
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("$wordsToday words today · goal $GOAL_WORDS", fontSize = 11.sp, color = p.soft)
+            }
+        }
 
         Appear(2) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (app.showPrompt) {
-                    CuteButton("✎ Write about it", {
-                        onStart(Entry(title = "", body = prompt + "\n\n"))
-                    })
+            Row(
+                Modifier.fillMaxWidth().clip(cardShape)
+                    .border(1.dp, p.border.copy(alpha = 0.5f), cardShape)
+                    .background(p.card.copy(alpha = 0.7f))
+                    .clickable { onPet() }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PetBuddy(app, 44.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(g.petName, fontWeight = FontWeight.Bold, color = p.ink, fontSize = 14.sp)
+                    Text(
+                        "🔥 $streak day streak  ·  LVL ${g.level()}  ·  🪙 ${g.coins}",
+                        fontSize = 11.sp, color = p.soft
+                    )
                 }
-                CuteButton("🐾 Dig up a memory", {
-                    val e = live.filter { !isSealed(it) }.randomOrNull()
-                    if (e != null) {
-                        Sfx.play(Sfx.POP, 0.7f, 1.5f)
-                        onOpen(e)
-                    }
-                })
+                Text("›", fontSize = 22.sp, color = p.soft)
             }
         }
 
         Appear(3) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatPill(
-                    "🪙", "$coinsShown", "coins", Modifier.weight(1f),
-                    Modifier.graphicsLayer { rotationY = spin; cameraDistance = 16f * density }
-                )
-                StatPill("🔥", "$streak", "day streak", Modifier.weight(1f))
-                StatPill("⭐", "LVL ${g.level()}", "${g.total % 100}/100 xp", Modifier.weight(1f))
-            }
-        }
-
-        Appear(4) {
-            PixelWindow("quests.exe") {
-                PixelBar(xpShown)
-                Spacer(Modifier.height(10.dp))
-                QuestRow(wordsToday >= CHECKIN_WORDS, "✍️ Write $CHECKIN_WORDS words", "+10")
-                QuestRow(wordsToday >= GOAL_WORDS, "📖 Reach $GOAL_WORDS words ($wordsToday)", "+15")
-                QuestRow(moodToday, "😊 Log a mood", "+3")
-                Spacer(Modifier.height(4.dp))
-                PixelBar(goalShown)
-                Spacer(Modifier.height(12.dp))
-                Text("this week", fontSize = 10.sp, color = p.soft)
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Column {
+                SectionLabel("this week")
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     days.forEachIndexed { i, d ->
                         val done = perDay[i] >= CHECKIN_WORDS
+                        val isToday = i == 6
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
-                                Modifier.size(28.dp).clip(CircleShape)
-                                    .border(2.dp, p.border, CircleShape)
-                                    .background(if (done) p.accent2 else Color.Transparent),
+                                Modifier.size(30.dp).clip(CircleShape)
+                                    .border(
+                                        if (isToday) 2.dp else 1.dp,
+                                        if (isToday) p.accent else p.border.copy(alpha = 0.5f),
+                                        CircleShape
+                                    )
+                                    .background(if (done) p.accent else Color.Transparent),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(if (done) "★" else "", fontSize = 12.sp, color = onAccent(p))
+                                if (done) Text("✓", fontSize = 13.sp, color = onAccent(p))
                             }
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.getDefault()),
                                 fontSize = 10.sp, color = p.soft
@@ -348,39 +369,47 @@ fun HomeScreen(app: AppState, onStart: (Entry?) -> Unit, onOpen: (Entry) -> Unit
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Coins never go away. Missing a day only resets the streak ♡  Best streak: ${g.best}",
-                    fontSize = 10.sp, color = p.soft
-                )
             }
         }
 
-        Appear(5) {
-            PixelWindow("my_profile.exe") {
-                Row(Modifier.fillMaxWidth()) {
-                    Stat("📖", "${live.size}", "entries")
-                    Stat("✍️", "$words", "words")
-                    Stat("⭐", "$favs", "favourites")
-                }
-                if (moods.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("recent moods", fontSize = 10.sp, color = p.soft)
-                    Text(moods.joinToString(" "), fontSize = 20.sp)
+        if (memory != null) {
+            Appear(4) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel("✦ on this day · ${Instant.ofEpochMilli(memory.created).atZone(zone).year}")
+                    EntryCard(memory, onOpen)
                 }
             }
         }
 
         if (pinned.isNotEmpty()) {
-            Appear(6) {
+            Appear(5) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionLabel("✦ pinned")
+                    SectionLabel("📌 pinned")
                     pinned.forEach { EntryCard(it, onOpen) }
                 }
             }
         }
+
+        if (recent.isNotEmpty()) {
+            Appear(6) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionLabel("recent pages")
+                    recent.forEach { EntryCard(it, onOpen) }
+                }
+            }
+        }
+
         if (live.isEmpty()) {
-            Text("Your diary is empty. Tap the ✎ button to write your first page ♡", color = p.soft, fontSize = 13.sp)
+            Text(
+                "Your journal is empty. Tap the ✎ button to write your first page.",
+                color = p.soft, fontSize = 13.sp
+            )
+        } else {
+            Text(
+                "${live.size} pages · $words words · $favs favourites",
+                Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                fontSize = 11.sp, color = p.soft
+            )
         }
         Spacer(Modifier.height(16.dp))
     }
