@@ -37,25 +37,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val log = getSharedPreferences("crash", MODE_PRIVATE)
-        val old = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            log.edit().putString("e", e.stackTraceToString().take(3000)).commit()
-            old?.uncaughtException(t, e)
-        }
-        log.getString("e", null)?.let {
-            log.edit().remove("e").apply()
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Last crash")
-                .setMessage(it)
-                .setPositiveButton("Copy") { _, _ ->
-                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", it))
-                    android.widget.Toast.makeText(this, "Copied. Paste it in the chat", android.widget.Toast.LENGTH_LONG).show()
-                }
-                .setNegativeButton("Close", null)
-                .show()
-        }
         Sfx.init(applicationContext)
         state = AppState(applicationContext)
         if (state.secure) {
@@ -217,13 +198,13 @@ fun RowScope.DockItem(icon: String, label: String, selected: Boolean, onClick: (
     Column(
         Modifier.weight(1f)
             .clip(RoundedCornerShape(18.dp))
-            .background(p.accent2.copy(alpha = 0.55f * sel))
+            .background(p.accent2.copy(alpha = (0.55f * sel).coerceIn(0f, 1f)))
             .bouncyClick { onClick() }
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(icon, fontSize = 20.sp, modifier = Modifier.graphicsLayer { scaleX = 1f + 0.2f * sel; scaleY = 1f + 0.2f * sel })
-        Text(label, fontSize = 9.sp, color = p.ink.copy(alpha = 0.55f + 0.45f * sel))
+        Text(label, fontSize = 9.sp, color = p.ink.copy(alpha = (0.55f + 0.45f * sel).coerceIn(0f, 1f)))
     }
 }
 
