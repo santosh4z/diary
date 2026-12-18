@@ -48,7 +48,12 @@ class MainActivity : ComponentActivity() {
             android.app.AlertDialog.Builder(this)
                 .setTitle("Last crash")
                 .setMessage(it)
-                .setPositiveButton("OK", null)
+                .setPositiveButton("Copy") { _, _ ->
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", it))
+                    android.widget.Toast.makeText(this, "Copied. Paste it in the chat", android.widget.Toast.LENGTH_LONG).show()
+                }
+                .setNegativeButton("Close", null)
                 .show()
         }
         Sfx.init(applicationContext)
