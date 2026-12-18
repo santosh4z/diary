@@ -83,7 +83,7 @@ class AppState(ctx: Context) {
 
     var timeoutSec by mutableStateOf(prefs.getInt("timeout", 30))
         private set
-    var themeIdx by mutableStateOf(prefs.getInt("theme", 0))
+    var themeIdx by mutableStateOf(prefs.getInt("theme", 3))
         private set
     var fontSize by mutableStateOf(prefs.getInt("font", 16))
         private set
