@@ -53,7 +53,8 @@ class Palette(
     val bar: Color, val barText: Color,
     val ink: Color, val soft: Color,
     val accent: Color, val accent2: Color,
-    val border: Color, val dark: Boolean
+    val border: Color, val dark: Boolean,
+    val paper: Boolean = false
 )
 
 val Palettes = listOf(
@@ -80,14 +81,31 @@ val Palettes = listOf(
         Color(0xFFEDE7FF), Color(0xFFB3A8E0),
         Color(0xFF9C8CFF), Color(0xFFFF9ED2),
         Color(0xFF8A7FE0), true
+    ),
+    Palette(
+        "Paper & Ink",
+        Color(0xFFF7F1E5), Color(0xFFF1E8D6), Color(0xFFFFFCF5),
+        Color(0xFFE9DCC3), Color(0xFF4A3B2A),
+        Color(0xFF2E2A25), Color(0xFF8A7F70),
+        Color(0xFFC8553D), Color(0xFFE8B86D),
+        Color(0xFF6B5B45), false, true
+    ),
+    Palette(
+        "Ink Night",
+        Color(0xFF17161A), Color(0xFF1F1D24), Color(0xFF24222B),
+        Color(0xFF3A3547), Color(0xFFEDE6D8),
+        Color(0xFFEDE6D8), Color(0xFF9A93A6),
+        Color(0xFFE5896B), Color(0xFFD9B76E),
+        Color(0xFF6E6880), true, true
     )
 )
 
 val LocalPalette = staticCompositionLocalOf { Palettes[0] }
 
-fun onAccent(p: Palette): Color = if (p.dark) Color(0xFF1E1B3A) else Color(0xFF4A2A55)
+fun onAccent(p: Palette): Color =
+    if (p.dark) Color(0xFF1E1B3A) else if (p.paper) Color(0xFF2E2A25) else Color(0xFF4A2A55)
 
-private val mono = FontFamily.Monospace
+private val mono = FontFamily.Serif
 private val base = Typography()
 val cuteTypography = Typography(
     displayLarge = base.displayLarge.copy(fontFamily = mono),
@@ -222,6 +240,31 @@ fun Appear(index: Int, content: @Composable () -> Unit) {
 
 @Composable
 fun DreamBackground(animated: Boolean) {
+    if (LocalPalette.current.paper) PaperBackground() else DreamSky(animated)
+}
+
+@Composable
+fun PaperBackground() {
+    val p = LocalPalette.current
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Brush.verticalGradient(listOf(p.bg, p.bg2)))
+        val gap = 30.dp.toPx()
+        val line = p.border.copy(alpha = if (p.dark) 0.14f else 0.16f)
+        var y = gap * 2
+        while (y < size.height) {
+            drawLine(line, Offset(0f, y), Offset(size.width, y), 1f)
+            y += gap
+        }
+        val mx = 8.dp.toPx()
+        drawLine(
+            Color(0xFFD9776B).copy(alpha = if (p.dark) 0.25f else 0.35f),
+            Offset(mx, 0f), Offset(mx, size.height), 1.5f
+        )
+    }
+}
+
+@Composable
+private fun DreamSky(animated: Boolean) {
     val p = LocalPalette.current
     val phase: State<Float> = if (animated) {
         rememberInfiniteTransition(label = "sky").animateFloat(
@@ -282,6 +325,22 @@ fun PixelWindow(
     val p = LocalPalette.current
     val shape = RoundedCornerShape(12.dp)
     val m = if (onClick != null) modifier.bouncyClick { onClick() } else modifier
+    if (p.paper) {
+        val sh = RoundedCornerShape(8.dp)
+        Column(
+            m.fillMaxWidth().clip(sh).border(1.dp, p.border.copy(alpha = 0.45f), sh)
+                .background(p.card).padding(14.dp)
+        ) {
+            Text(
+                title.removeSuffix(".exe").removeSuffix(".txt").replace('_', ' ').uppercase(),
+                fontSize = 10.sp, color = p.soft, letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1
+            )
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
+        return
+    }
     Column(
         m.fillMaxWidth()
             .drawBehind {
