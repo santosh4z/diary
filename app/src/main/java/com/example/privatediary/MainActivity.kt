@@ -37,6 +37,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val log = getSharedPreferences("crash", MODE_PRIVATE)
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            log.edit().putString("e", e.stackTraceToString().take(3000)).commit()
+            old?.uncaughtException(t, e)
+        }
+        log.getString("e", null)?.let {
+            log.edit().remove("e").apply()
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Last crash")
+                .setMessage(it)
+                .setPositiveButton("OK", null)
+                .show()
+        }
         Sfx.init(applicationContext)
         state = AppState(applicationContext)
         if (state.secure) {
