@@ -1,5 +1,7 @@
 package com.example.privatediary
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,15 +42,15 @@ fun LockScreen(title: String, subtitle: String, space: SpaceState) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(48.dp))
         Image(
             painterResource(R.drawable.logo),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(110.dp).clip(CircleShape).border(3.dp, p.border, CircleShape)
+            modifier = Modifier.size(128.dp).shadow(10.dp, CircleShape).clip(CircleShape).border(4.dp, p.card, CircleShape)
         )
         Spacer(Modifier.height(12.dp))
-        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.ink)
+        Text(title, fontSize = 30.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = p.ink)
         Text(subtitle, color = p.soft, fontSize = 12.sp)
         Spacer(Modifier.height(14.dp))
         Panel(if (creating) "Create passphrase" else "Unlock") {
@@ -110,51 +112,71 @@ fun EntryCard(
     onLong: ((Entry) -> Unit)? = null
 ) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(20.dp)
     val mood = moodOf(e.mood)
     Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .border(1.dp, p.border.copy(alpha = 0.3f), shape)
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+            .shadow(3.dp, shape).clip(shape)
             .background(p.card)
             .combinedClickable(
                 onClick = { Sfx.pop(); onOpen(e) },
                 onLongClick = { onLong?.invoke(e) }
             )
-            .padding(14.dp)
     ) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(fmtDay(e.created), fontSize = 11.sp, color = p.soft)
-                if (e.pinned) { Spacer(Modifier.width(6.dp)); LineIcon(Ic.PIN, p.accent, 13.dp, "Pinned") }
-                if (e.favourite) { Spacer(Modifier.width(6.dp)); LineIcon(Ic.STAR, p.accent, 13.dp, "Favourite") }
-                weatherOf(e.weather)?.let { Spacer(Modifier.width(6.dp)); LineIcon(it.icon, p.soft, 13.dp, it.name) }
-            }
-            Spacer(Modifier.height(3.dp))
+        // The spine takes the colour of the mood.
+        Box(Modifier.width(5.dp).fillMaxHeight().background(mood?.color ?: p.accent.copy(alpha = 0.45f)))
+        Column(
+            Modifier.width(56.dp).padding(top = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                dayNumber(e.created), fontSize = 24.sp, color = p.ink,
+                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold
+            )
+            Text(monthShort(e.created), fontSize = 10.sp, color = p.soft, letterSpacing = 1.sp)
+        }
+        Column(Modifier.weight(1f).padding(top = 14.dp, bottom = 14.dp, end = 12.dp)) {
             if (isSealed(e)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LineIcon(Ic.MAIL, p.ink, 16.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Sealed until ${fmtDay(e.revealAt)}", fontWeight = FontWeight.Bold, color = p.ink)
+                    LineIcon(Ic.MAIL, p.accent, 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sealed letter", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = p.ink)
                 }
+                Text("Opens ${fmtDay(e.revealAt)}", fontSize = 12.sp, color = p.soft)
             } else {
                 Text(
-                    e.title.ifBlank { "Untitled" }, fontWeight = FontWeight.Bold, color = p.ink,
+                    e.title.ifBlank { "Untitled" }, fontSize = 17.sp, color = p.ink,
+                    fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (!compact) {
                     if (e.body.isNotBlank() && !hidePreview) {
-                        Text(e.body, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = p.ink)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            e.body, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            fontSize = 13.sp, lineHeight = 19.sp, color = p.ink.copy(alpha = 0.75f)
+                        )
                     }
                     val meta = listOf(e.collection, e.place).filter { it.isNotBlank() } + e.tags.map { "#$it" }
                     if (meta.isNotEmpty()) {
-                        Text(meta.joinToString("  ·  "), color = p.soft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            meta.joinToString("  ·  "), color = p.accent, fontSize = 11.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
-        if (mood != null) {
-            Spacer(Modifier.width(10.dp))
-            MoodFace(mood, 30.dp)
+        Column(
+            Modifier.padding(top = 12.dp, end = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (mood != null) MoodFace(mood, 28.dp)
+            weatherOf(e.weather)?.let { LineIcon(it.icon, p.soft, 14.dp, it.name) }
+            if (e.pinned) LineIcon(Ic.PIN, p.accent, 14.dp, "Pinned")
+            if (e.favourite) LineIcon(Ic.STAR, p.accent, 14.dp, "Favourite")
         }
     }
 }
@@ -162,15 +184,14 @@ fun EntryCard(
 @Composable
 fun StatPill(icon: String, value: String, label: String, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
-        modifier.clip(shape).border(1.dp, p.border.copy(alpha = 0.3f), shape)
-            .background(p.card).padding(vertical = 10.dp),
+        modifier.shadow(2.dp, shape).clip(shape).background(p.card).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        LineIcon(icon, p.accent, 20.dp)
-        Spacer(Modifier.height(4.dp))
-        Text(value, fontWeight = FontWeight.Bold, color = p.ink, fontSize = 16.sp)
+        LineIcon(icon, p.accent, 18.dp)
+        Spacer(Modifier.height(6.dp))
+        Text(value, fontSize = 22.sp, color = p.ink, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text(label, fontSize = 10.sp, color = p.soft, maxLines = 1)
     }
 }
