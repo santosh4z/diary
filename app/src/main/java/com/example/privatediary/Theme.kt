@@ -272,25 +272,6 @@ fun Appear(index: Int, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-// ---------- background ----------
-
-@Composable
-fun DiaryBackground(ruled: Boolean) {
-    val p = LocalPalette.current
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(listOf(p.bg, p.bg2)))
-        if (ruled) {
-            val gap = 30.dp.toPx()
-            val line = p.border.copy(alpha = 0.13f)
-            var y = gap * 2
-            while (y < size.height) {
-                drawLine(line, Offset(0f, y), Offset(size.width, y), 1f)
-                y += gap
-            }
-        }
-    }
-}
-
 // ---------- cute building blocks ----------
 
 @Composable
