@@ -1,5 +1,7 @@
 package com.example.privatediary
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -64,25 +66,26 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(longDate(System.currentTimeMillis()), fontSize = 12.sp, color = p.soft)
-                Text(
-                    greet + (if (nick.isEmpty()) "" else ", $nick"),
-                    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.ink
-                )
-            }
-            IconChip(Ic.GEAR, "Settings") { onSettings() }
-        }
+        SkyHeader(
+            hour,
+            greet + (if (nick.isEmpty()) "" else ", $nick"),
+            longDate(System.currentTimeMillis()),
+            onSettings
+        )
 
         if (app.showQuote) {
-            Text(Quotes[(today % Quotes.size).toInt()], fontSize = 13.sp, fontStyle = FontStyle.Italic, color = p.soft)
+            Text(
+                Quotes[(today % Quotes.size).toInt()],
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                textAlign = TextAlign.Center, fontSize = 14.sp, lineHeight = 21.sp,
+                fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, color = p.soft
+            )
         }
 
         Panel("Today's page") {
             Text(
                 if (app.showPrompt) prompt else "What is on your mind today?",
-                fontSize = 20.sp, lineHeight = 27.sp, fontStyle = FontStyle.Italic, color = p.ink
+                fontSize = 22.sp, lineHeight = 30.sp, fontFamily = FontFamily.Serif, color = p.ink
             )
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,9 +158,21 @@ fun HomeScreen(
             }
         }
 
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Templates")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Templates.forEach { t ->
-                CuteChip(t.name, false, t.icon) { onStart(Entry(title = t.title, body = t.body)) }
+                val tile = RoundedCornerShape(18.dp)
+                Column(
+                    Modifier.width(92.dp)
+                        .bouncyClick { onStart(Entry(title = t.title, body = t.body)) }
+                        .shadow(2.dp, tile).clip(tile).background(p.card)
+                        .padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    LineIcon(t.icon, p.accent, 26.dp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(t.name, fontSize = 11.sp, color = p.ink, maxLines = 1)
+                }
             }
         }
 
@@ -183,10 +198,7 @@ fun HomeScreen(
             }
         }
         if (live.isEmpty()) {
-            Text(
-                "Your diary is empty. Tap the pen button to write your first page.",
-                Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = p.soft, fontSize = 13.sp
-            )
+            EmptyState("Your first page is waiting", "Tap the pen button below and write one line about today.")
         }
         Spacer(Modifier.height(16.dp))
     }
