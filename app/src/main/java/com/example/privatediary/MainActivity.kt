@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     private lateinit var state: AppState
@@ -99,7 +100,6 @@ fun App(state: AppState) {
             } else {
                 MainUi(state)
             }
-            RewardHost(state)
         }
     }
 }
@@ -107,12 +107,13 @@ fun App(state: AppState) {
 @Composable
 fun MainUi(app: AppState) {
     val p = LocalPalette.current
-    // tabs: 0 home, 1 diary, 2 pet, 3 private, 4 settings
+    // tabs: 0 home, 1 diary, 2 insights, 3 private, 4 settings
     var tab by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var sealedAsk by remember { mutableStateOf<Pair<SpaceState, Entry>?>(null) }
 
-    LaunchedEffect(Unit) { app.loadGame() }
+    // Removes the old pet/coin save file left over from earlier versions.
+    LaunchedEffect(Unit) { File(app.root, "main/game.dat").delete() }
     // Leaving the Private tab locks it again.
     LaunchedEffect(tab) { if (tab != 3) app.priv.lock() }
 
@@ -140,7 +141,7 @@ fun MainUi(app: AppState) {
                                 { editing = EditTarget(app.main, it) },
                                 { open(app.main, it) }
                             )
-                            2 -> PetScreen(app)
+                            2 -> InsightsScreen(app)
                             3 -> if (app.priv.unlocked) {
                                 Column(Modifier.fillMaxSize()) {
                                     Row(
@@ -247,7 +248,7 @@ fun Dock(tab: Int, onTab: (Int) -> Unit, onNew: () -> Unit) {
                     Text("✎", fontSize = 24.sp, color = onAccent(p))
                 }
             }
-            DockItem("🐾", "pet", tab == 2) { onTab(2) }
+            DockItem("📊", "insights", tab == 2) { onTab(2) }
             DockItem("🔒", "private", tab == 3) { onTab(3) }
         }
     }
