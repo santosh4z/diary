@@ -7,8 +7,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.time.LocalDate
-import kotlin.random.Random
 
 class SpaceState(val vault: Vault) {
     var unlocked by mutableStateOf(false)
@@ -101,9 +99,7 @@ class AppState(ctx: Context) {
         private set
     var animBg by mutableStateOf(prefs.getBoolean("animbg", true))
         private set
-    var game by mutableStateOf(GameData())
-        private set
-    var toasts by mutableStateOf(listOf<Reward>())
+    var wordGoal by mutableStateOf(prefs.getInt("goal", 100))
         private set
 
     init {
@@ -119,6 +115,7 @@ class AppState(ctx: Context) {
         }
     }
 
+    fun updateWordGoal(v: Int) { wordGoal = v; prefs.edit().putInt("goal", v).apply() }
     fun setTimeout(v: Int) { timeoutSec = v; prefs.edit().putInt("timeout", v).apply() }
     fun setTheme(v: Int) { themeIdx = v; prefs.edit().putInt("theme", v).apply() }
     fun updateFontSize(v: Int) { fontSize = v; prefs.edit().putInt("font", v).apply() }
@@ -130,80 +127,8 @@ class AppState(ctx: Context) {
     fun updateHaptics(v: Boolean) { haptics = v; prefs.edit().putBoolean("haptics", v).apply() }
     fun updateAnimBg(v: Boolean) { animBg = v; prefs.edit().putBoolean("animbg", v).apply() }
 
-    // ---------------- game + pet ----------------
-
-    fun loadGame() {
-        game = GameData.fromJson(main.vault.loadBlob("game.dat"))
-    }
-
-    private fun commit(g: GameData) {
-        game = g
-        main.vault.saveBlob("game.dat", g.toJson())
-    }
-
-    fun afterMainSave() {
-        val (g, rewards) = Game.evaluate(game, main.entries)
-        if (rewards.isNotEmpty()) {
-            commit(g)
-            toasts = toasts + rewards
-        }
-    }
-
-    fun popToast() {
-        toasts = toasts.drop(1)
-    }
-
-    fun feedPet(cost: Int, full: Int, joyAdd: Int): Boolean {
-        val g = game
-        if (g.coins < cost) return false
-        val now = System.currentTimeMillis()
-        commit(
-            g.copy(
-                coins = g.coins - cost,
-                fullness = minOf(100, g.fullNow(now) + full),
-                joy = minOf(100, g.joyNow(now) + joyAdd),
-                petTick = now
-            )
-        )
-        return true
-    }
-
-    fun buyAcc(id: Int, cost: Int): Boolean {
-        val g = game
-        if ((g.owned and (1 shl id)) != 0) return true
-        if (g.coins < cost) return false
-        commit(g.copy(coins = g.coins - cost, owned = g.owned or (1 shl id), worn = id))
-        return true
-    }
-
-    fun wearAcc(id: Int) {
-        val g = game
-        commit(g.copy(worn = if (g.worn == id) 0 else id))
-    }
-
-    fun setSpecies(i: Int) { commit(game.copy(species = i)) }
-    fun setPetColor(i: Int) { commit(game.copy(petColor = i)) }
-    fun renamePet(name: String) { commit(game.copy(petName = name.trim().ifBlank { "Mochi" }.take(14))) }
-
-    fun petPet() {
-        val g = game
-        val now = System.currentTimeMillis()
-        val today = LocalDate.now().toEpochDay()
-        var ng = g.copy(fullness = g.fullNow(now), joy = minOf(100, g.joyNow(now) + 4), petTick = now)
-        if (g.petDay != today) {
-            val gift = 1 + Random.nextInt(3)
-            ng = ng.copy(petDay = today, coins = ng.coins + gift, total = ng.total + gift)
-            toasts = toasts + Reward("🐾 ${g.petName} brought you a gift", gift)
-            commit(ng)
-        } else {
-            game = ng
-        }
-    }
-
     fun lockAll() {
         main.lock()
         priv.lock()
-        game = GameData()
-        toasts = emptyList()
     }
 }
