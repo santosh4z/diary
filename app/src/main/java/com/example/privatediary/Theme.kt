@@ -22,8 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,9 +39,6 @@ import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 class Palette(
     val name: String,
@@ -57,7 +52,7 @@ class Palette(
 
 val Palettes = listOf(
     Palette(
-        "Lavender Dream",
+        "Lavender",
         Color(0xFFEFE6FF), Color(0xFFFBE3F3), Color(0xFFFFF9FF),
         Color(0xFFF2B5DF), Color(0xFF5B3A78),
         Color(0xFF4A3463), Color(0xFF8E78A8),
@@ -65,7 +60,7 @@ val Palettes = listOf(
         Color(0xFF9C7CC4), false
     ),
     Palette(
-        "Strawberry Milk",
+        "Rose",
         Color(0xFFFFEEF3), Color(0xFFFFDDE8), Color(0xFFFFF9FB),
         Color(0xFFFFB3CB), Color(0xFF7A2E4D),
         Color(0xFF5E2A40), Color(0xFFA8708A),
@@ -73,7 +68,7 @@ val Palettes = listOf(
         Color(0xFFD9749A), false
     ),
     Palette(
-        "Night Sky",
+        "Midnight",
         Color(0xFF1E1B3A), Color(0xFF2F2A5C), Color(0xFF2A2650),
         Color(0xFF6C5FC7), Color(0xFFF3EEFF),
         Color(0xFFEDE7FF), Color(0xFFB3A8E0),
@@ -95,6 +90,30 @@ val Palettes = listOf(
         Color(0xFFEDE6D8), Color(0xFF9A93A6),
         Color(0xFFE5896B), Color(0xFFD9B76E),
         Color(0xFF6E6880), true, true
+    ),
+    Palette(
+        "Forest",
+        Color(0xFFEFF3EC), Color(0xFFE4EBDF), Color(0xFFFBFDF9),
+        Color(0xFFD3E0CC), Color(0xFF2E4230),
+        Color(0xFF233024), Color(0xFF6E7F6D),
+        Color(0xFF4F7F57), Color(0xFFB9D3A9),
+        Color(0xFF5E7A5E), false, true
+    ),
+    Palette(
+        "Ocean",
+        Color(0xFFEDF4F8), Color(0xFFDFEBF3), Color(0xFFFAFDFF),
+        Color(0xFFCADFEC), Color(0xFF1F3F55),
+        Color(0xFF1C2F3D), Color(0xFF66808F),
+        Color(0xFF2F7AA8), Color(0xFFA8D2E8),
+        Color(0xFF4C7C99), false, true
+    ),
+    Palette(
+        "Graphite",
+        Color(0xFF121315), Color(0xFF191B1E), Color(0xFF202328),
+        Color(0xFF31363D), Color(0xFFE8EAED),
+        Color(0xFFE8EAED), Color(0xFF9AA0A8),
+        Color(0xFF8AB4F8), Color(0xFF5F7FB0),
+        Color(0xFF6B737D), true, true
     )
 )
 
@@ -104,6 +123,7 @@ fun onAccent(p: Palette): Color =
     if (p.dark) Color(0xFF1E1B3A) else if (p.paper) Color(0xFF2E2A25) else Color(0xFF4A2A55)
 
 private val mono = FontFamily.Serif
+
 private val base = Typography()
 val cuteTypography = Typography(
     displayLarge = base.displayLarge.copy(fontFamily = mono),
@@ -165,8 +185,6 @@ fun isSealed(e: Entry): Boolean = e.revealAt > System.currentTimeMillis()
 
 fun wordCount(s: String): Int = s.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
 
-val Moods = listOf("😊", "🥰", "😌", "🤩", "😴", "😢", "😰", "😡")
-
 val Prompts = listOf(
     "What made me smile today?",
     "What do I want to remember about this season of my life?",
@@ -186,20 +204,39 @@ val Prompts = listOf(
 
 fun todaysPrompt(): String = Prompts[(LocalDate.now().toEpochDay() % Prompts.size).toInt()]
 
-class Template(val emoji: String, val name: String, val title: String, val body: String)
+class Template(val icon: String, val name: String, val title: String, val body: String)
 
 val Templates = listOf(
-    Template("🌸", "Daily", "Today",
+    Template(Ic.SUN, "Daily", "Today",
         "Today I feel…\n\nThree things that happened:\n1. \n2. \n3. \n\nTomorrow I want to…\n"),
-    Template("🍓", "Gratitude", "Grateful for",
+    Template(Ic.HEART, "Gratitude", "Grateful for",
         "Three things I'm grateful for:\n1. \n2. \n3. \n\nSomeone I appreciate and why:\n"),
-    Template("🎯", "Goals", "My goals",
+    Template(Ic.TARGET, "Goals", "My goals",
         "Goal:\n\nWhy it matters to me:\n\nSmall steps:\n☐ \n☐ \n☐ \n"),
-    Template("🌙", "Dream", "Dream journal",
+    Template(Ic.MOON, "Dream", "Dream journal",
         "Where was I?\n\nWho was there?\n\nWhat happened?\n\nHow did it feel?\n"),
-    Template("🧠", "Brain dump", "Brain dump", "Everything on my mind, no rules:\n\n"),
-    Template("💌", "Letter to future me", "Dear future me",
-        "Dear future me,\n\nRight now I'm feeling…\n\nI hope that by the time you read this…\n\nLove,\nme\n")
+    Template(Ic.SPARK, "Brain dump", "Brain dump", "Everything on my mind, no rules:\n\n"),
+    Template(Ic.MAIL, "Future letter", "Dear future me",
+        "Dear future me,\n\nRight now I'm feeling…\n\nI hope that by the time you read this…\n\nFrom me\n"),
+    Template(Ic.LEAF, "Reflection", "Weekly reflection",
+        "What went well:\n\nWhat was hard:\n\nWhat I learned:\n\nNext week I will:\n☐ \n"),
+    Template(Ic.BOOK, "Study log", "Study log",
+        "Subject:\n\nWhat I covered:\n\nStill unclear:\n\nNext session:\n☐ \n"),
+    Template(Ic.PLACE, "Travel", "A trip to",
+        "Where I went:\n\nWho with:\n\nBest moment:\n\nSomething to remember:\n")
+)
+
+val Quotes = listOf(
+    "Small notes today become big memories later.",
+    "Write it as it was, not as it should have been.",
+    "One honest line is enough for a page.",
+    "You do not need a special day to write about one.",
+    "Noticing something is the first way of keeping it.",
+    "A messy page still counts.",
+    "What felt ordinary today may matter next year.",
+    "Put the thought down and give your mind some room.",
+    "Progress is easier to see when you have written it.",
+    "Begin with where you are."
 )
 
 /** Squishy press animation + soft pop sound. */
@@ -234,79 +271,21 @@ fun Appear(index: Int, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-// ---------- animated dreamy sky ----------
+// ---------- background ----------
 
 @Composable
-fun DreamBackground(animated: Boolean) {
-    if (LocalPalette.current.paper) PaperBackground() else DreamSky(animated)
-}
-
-@Composable
-fun PaperBackground() {
+fun DiaryBackground(ruled: Boolean) {
     val p = LocalPalette.current
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(p.bg, p.bg2)))
-        val gap = 30.dp.toPx()
-        val line = p.border.copy(alpha = if (p.dark) 0.14f else 0.16f)
-        var y = gap * 2
-        while (y < size.height) {
-            drawLine(line, Offset(0f, y), Offset(size.width, y), 1f)
-            y += gap
-        }
-        val mx = 8.dp.toPx()
-        drawLine(
-            Color(0xFFD9776B).copy(alpha = if (p.dark) 0.25f else 0.35f),
-            Offset(mx, 0f), Offset(mx, size.height), 1.5f
-        )
-    }
-}
-
-@Composable
-private fun DreamSky(animated: Boolean) {
-    val p = LocalPalette.current
-    val phase: State<Float> = if (animated) {
-        rememberInfiniteTransition(label = "sky").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(40000, easing = LinearEasing)), label = "ph"
-        )
-    } else {
-        remember { mutableStateOf(0f) }
-    }
-    val stars = remember {
-        val r = kotlin.random.Random(5)
-        List(48) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat() * 1.6f) }
-    }
-    Canvas(Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val a = (phase.value * 2.0 * PI).toFloat()
-        drawRect(Brush.verticalGradient(listOf(p.bg, p.bg2)))
-        val br = w * 0.8f
-        val c1 = Offset(w * 0.15f + 50f * sin(a), h * 0.12f + 40f * cos(a))
-        val c2 = Offset(w * 0.9f + 40f * cos(a), h * 0.45f + 50f * sin(a))
-        val c3 = Offset(w * 0.3f + 60f * sin(a), h * 0.95f + 30f * cos(a))
-        drawCircle(
-            Brush.radialGradient(listOf(p.accent.copy(alpha = 0.40f), Color.Transparent), center = c1, radius = br),
-            radius = br, center = c1
-        )
-        drawCircle(
-            Brush.radialGradient(listOf(p.accent2.copy(alpha = 0.35f), Color.Transparent), center = c2, radius = br),
-            radius = br, center = c2
-        )
-        drawCircle(
-            Brush.radialGradient(listOf(p.bar.copy(alpha = 0.55f), Color.Transparent), center = c3, radius = br),
-            radius = br, center = c3
-        )
-        val sc = if (p.dark) Color.White else p.accent
-        val base = if (p.dark) 0.9f else 0.55f
-        for (s in stars) {
-            val tw = 0.3f + 0.7f * (0.5f + 0.5f * sin(a * 20f + s[2] * 6.2832f))
-            val x = s[0] * w
-            val y = s[1] * h
-            val r = s[3] * density * 2f
-            val col = sc.copy(alpha = tw * base)
-            drawLine(col, Offset(x - r, y), Offset(x + r, y), 1.5f)
-            drawLine(col, Offset(x, y - r), Offset(x, y + r), 1.5f)
-            drawCircle(col, r * 0.35f, Offset(x, y))
+        if (ruled) {
+            val gap = 30.dp.toPx()
+            val line = p.border.copy(alpha = 0.13f)
+            var y = gap * 2
+            while (y < size.height) {
+                drawLine(line, Offset(0f, y), Offset(size.width, y), 1f)
+                y += gap
+            }
         }
     }
 }
@@ -314,97 +293,85 @@ private fun DreamSky(animated: Boolean) {
 // ---------- cute building blocks ----------
 
 @Composable
-fun PixelWindow(
+fun Panel(
     title: String,
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
-    val m = if (onClick != null) modifier.bouncyClick { onClick() } else modifier
-    if (p.paper) {
-        val sh = RoundedCornerShape(8.dp)
-        Column(
-            m.fillMaxWidth().clip(sh).border(1.dp, p.border.copy(alpha = 0.45f), sh)
-                .background(p.card).padding(14.dp)
-        ) {
-            Text(
-                title.removeSuffix(".exe").removeSuffix(".txt").replace('_', ' ').uppercase(),
-                fontSize = 10.sp, color = p.soft, letterSpacing = 1.2.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1
-            )
-            Spacer(Modifier.height(8.dp))
-            content()
-        }
-        return
-    }
+    val shape = RoundedCornerShape(16.dp)
     Column(
-        m.fillMaxWidth()
-            .drawBehind {
-                val o = 5.dp.toPx()
-                drawRoundRect(
-                    p.border.copy(alpha = 0.35f),
-                    topLeft = Offset(o, o), size = size, cornerRadius = CornerRadius(12.dp.toPx())
-                )
-            }
-            .clip(shape)
-            .border(2.dp, p.border, shape)
-            .background(p.card.copy(alpha = 0.95f))
+        modifier.fillMaxWidth().clip(shape).border(1.dp, p.border.copy(alpha = 0.3f), shape)
+            .background(p.card).padding(16.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth()
-                .background(Brush.horizontalGradient(listOf(p.bar, p.accent2.copy(alpha = 0.55f))))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "♡ $title", Modifier.weight(1f),
-                color = p.barText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(3) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).border(1.5.dp, p.barText, CircleShape))
-                }
-            }
+        if (title.isNotEmpty()) {
+            SectionLabel(title)
+            Spacer(Modifier.height(10.dp))
         }
-        Column(Modifier.padding(12.dp)) { content() }
+        content()
     }
 }
 
 @Composable
-fun CuteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun CuteButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: String? = null
+) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(50)
-    Box(
+    val shape = RoundedCornerShape(12.dp)
+    val fg = if (p.dark) Color(0xFF15131C) else Color.White
+    val fill = if (p.accent.red + p.accent.green + p.accent.blue > 2.0f) onAccent(p) else fg
+    Row(
         modifier
             .bouncyClick(enabled = enabled, onClick = onClick)
             .clip(shape)
-            .border(2.dp, p.border, shape)
-            .background(
-                if (enabled) Brush.horizontalGradient(listOf(p.accent2, p.accent))
-                else Brush.horizontalGradient(listOf(p.soft, p.soft))
-            )
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center
+            .background(if (enabled) p.accent else p.soft)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text, color = onAccent(p), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        if (icon != null) {
+            LineIcon(icon, fill, 16.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, color = fill, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
 
 @Composable
-fun CuteChip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun CuteChip(text: String, selected: Boolean, icon: String? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(50)
-    Box(
+    val shape = RoundedCornerShape(10.dp)
+    val fg = if (selected) onAccent(p) else p.ink
+    Row(
         Modifier
             .bouncyClick(onClick = onClick)
             .clip(shape)
-            .border(1.5.dp, p.border, shape)
-            .background(if (selected) p.accent2 else p.card.copy(alpha = 0.9f))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .border(1.dp, p.border.copy(alpha = if (selected) 0.8f else 0.35f), shape)
+            .background(if (selected) p.accent2 else p.card)
+            .padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text, fontSize = 12.sp, color = if (selected) onAccent(p) else p.ink)
+        if (icon != null) LineIcon(icon, fg, 15.dp)
+        if (icon != null && text.isNotEmpty()) Spacer(Modifier.width(5.dp))
+        if (text.isNotEmpty()) Text(text, fontSize = 12.sp, color = fg)
+    }
+}
+
+/** A square button that only shows an icon. */
+@Composable
+fun IconChip(icon: String, label: String, selected: Boolean = false, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.bouncyClick(onClick = onClick).clip(shape)
+            .background(if (selected) p.accent2 else p.card)
+            .border(1.dp, p.border.copy(alpha = 0.35f), shape)
+            .padding(8.dp)
+    ) {
+        LineIcon(icon, if (selected) onAccent(p) else p.ink, 18.dp, label)
     }
 }
 
