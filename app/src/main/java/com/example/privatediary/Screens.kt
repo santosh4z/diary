@@ -42,7 +42,6 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
-import kotlin.random.Random
 
 // ---------------------------------------------------------------- lock
 
@@ -173,34 +172,6 @@ fun StatPill(icon: String, value: String, label: String, modifier: Modifier = Mo
     }
 }
 
-@Composable
-fun QuestRow(done: Boolean, text: String, reward: String) {
-    val p = LocalPalette.current
-    val scale by animateFloatAsState(
-        if (done) 1f else 0.85f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "quest"
-    )
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(22.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(CircleShape)
-                .border(2.dp, p.border, CircleShape)
-                .background(if (done) p.accent2 else Color.Transparent),
-            contentAlignment = Alignment.Center
-        ) {
-            if (done) Text("✓", fontSize = 12.sp, color = onAccent(p))
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(text, Modifier.weight(1f), fontSize = 13.sp, color = if (done) p.soft else p.ink)
-        Text(
-            (if (done) "✓ " else "") + reward + " 🪙",
-            fontSize = 12.sp, color = p.border, fontWeight = FontWeight.Bold
-        )
-    }
-}
-
 // ---------------------------------------------------------------- home
 
 @Composable
@@ -209,14 +180,13 @@ fun HomeScreen(
     onStart: (Entry?) -> Unit,
     onOpen: (Entry) -> Unit,
     onSettings: () -> Unit,
-    onPet: () -> Unit = {}
+    onInsights: () -> Unit = {}
 ) {
     val p = LocalPalette.current
     val live = app.main.entries.filter { !it.trashed }
     val zone = ZoneId.systemDefault()
     val todayDate = LocalDate.now()
     val today = todayDate.toEpochDay()
-    val g = app.game
     val hour = LocalTime.now().hour
     val greet = when {
         hour < 5 -> "sleepy night"
@@ -228,7 +198,8 @@ fun HomeScreen(
     val words = live.sumOf { wordCount(it.body) }
     val favs = live.count { it.favourite }
     val wordsToday = live.filter { entryDay(it) == today }.sumOf { wordCount(it.body) }
-    val streak = g.liveStreak(today)
+    val streak = currentStreak(writingDays(app.main.entries), today)
+    val goal = app.wordGoal
     val days = (6 downTo 0).map { todayDate.minusDays(it.toLong()) }
     val perDay = days.map { d ->
         live.filter { Instant.ofEpochMilli(it.created).atZone(zone).toLocalDate() == d }
@@ -241,7 +212,7 @@ fun HomeScreen(
         d.monthValue == todayDate.monthValue && d.dayOfMonth == todayDate.dayOfMonth && d.year < todayDate.year
     }.maxByOrNull { it.created }
     val goalShown by animateFloatAsState(
-        (wordsToday / GOAL_WORDS.toFloat()).coerceIn(0f, 1f), tween(700), label = "goal"
+        (wordsToday / goal.toFloat()).coerceIn(0f, 1f), tween(700), label = "goal"
     )
     var promptIdx by remember { mutableStateOf(0) }
     val prompt = Prompts[((today + promptIdx) % Prompts.size).toInt()]
@@ -314,29 +285,32 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("$wordsToday words today · goal $GOAL_WORDS", fontSize = 11.sp, color = p.soft)
+                Text(if (wordsToday >= goal) "$wordsToday words today · goal reached ✓" else "$wordsToday words today · goal $goal", fontSize = 11.sp, color = p.soft)
             }
         }
 
         Appear(2) {
             Row(
-                Modifier.fillMaxWidth().clip(cardShape)
-                    .border(1.dp, p.border.copy(alpha = 0.5f), cardShape)
-                    .background(p.card.copy(alpha = 0.7f))
-                    .clickable { onPet() }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().clickable { onInsights() },
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PetBuddy(app, 44.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(g.petName, fontWeight = FontWeight.Bold, color = p.ink, fontSize = 14.sp)
-                    Text(
-                        "🔥 $streak day streak  ·  LVL ${g.level()}  ·  🪙 ${g.coins}",
-                        fontSize = 11.sp, color = p.soft
-                    )
+                StatPill("🔥", "$streak", "day streak", Modifier.weight(1f))
+                StatPill("📄", "${live.size}", "pages", Modifier.weight(1f))
+                StatPill("★", "$favs", "favourites", Modifier.weight(1f))
+            }
+        }
+
+        Appear(2) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("start from a template")
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Templates.forEach { t ->
+                        CuteChip("${t.emoji} ${t.name}", false) { onStart(Entry(title = t.title, body = t.body)) }
+                    }
                 }
-                Text("›", fontSize = 22.sp, color = p.soft)
             }
         }
 
@@ -406,7 +380,7 @@ fun HomeScreen(
             )
         } else {
             Text(
-                "${live.size} pages · $words words · $favs favourites",
+                "$words words written so far",
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                 fontSize = 11.sp, color = p.soft
             )
@@ -426,6 +400,7 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
     var mood by remember { mutableStateOf<String?>(null) }
     var coll by remember { mutableStateOf<String?>(null) }
     var confirmEmpty by remember { mutableStateOf(false) }
+    var oldestFirst by remember { mutableStateOf(false) }
     val activeTag = tag
     val activeMood = mood
     val activeColl = coll
@@ -448,7 +423,10 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
                 e.tags.joinToString(" "), dayKey(e.created), e.mood
             ).any { it.contains(query, ignoreCase = true) }
         }
-        .sortedWith(compareByDescending<Entry> { it.pinned }.thenByDescending { it.created })
+        .sortedWith(
+            compareByDescending<Entry> { it.pinned }
+                .thenBy { if (oldestFirst) it.created else -it.created }
+        )
 
     val allTags = space.entries.flatMap { it.tags }.distinct().sorted()
     val collections = space.entries.map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
@@ -467,6 +445,7 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
             listOf("All", "Favourites", "Pinned", "Trash").forEach {
                 CuteChip(it, filter == it) { filter = it }
             }
+            CuteChip(if (oldestFirst) "↑ oldest" else "↓ newest", false) { oldestFirst = !oldestFirst }
             if (filter == "Trash" && trashCount > 0) {
                 CuteChip("🗑 empty trash ($trashCount)", false) { confirmEmpty = true }
             }
@@ -501,8 +480,15 @@ fun JournalScreen(space: SpaceState, onOpen: (Entry) -> Unit) {
             Text("Nothing here yet ♡", Modifier.padding(16.dp), color = p.soft)
         }
         LazyColumn(Modifier.weight(1f)) {
-            items(list, key = { it.id }) { e ->
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { EntryCard(e, onOpen) }
+            list.groupBy { if (it.pinned) "📌 pinned" else monthLabel(it.created) }.forEach { (label, group) ->
+                item(key = "header-$label") {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        SectionLabel("$label · ${group.size}")
+                    }
+                }
+                items(group, key = { it.id }) { e ->
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { EntryCard(e, onOpen) }
+                }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
@@ -657,6 +643,7 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
     var status by remember { mutableStateOf("") }
     var more by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
     var cheer by remember { mutableStateOf("") }
     var bumpTick by remember { mutableStateOf(0) }
     val bump = remember { Animatable(0f) }
@@ -704,7 +691,6 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
             space.save(build())
             lastSaved = sig()
             status = "Saved ✓"
-            if (space === app.main) app.afterMainSave()
         }
     }
 
@@ -724,11 +710,28 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
     }
 
     BackHandler {
-        saveNow()
-        onClose()
+        if (reading) {
+            reading = false
+        } else {
+            saveNow()
+            onClose()
+        }
     }
 
     val fs = app.fontSize
+
+    if (reading) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CuteChip("✎ keep writing", false) { reading = false }
+            Text(fmt(createdAt) + (if (mood.isEmpty()) "" else "  $mood"), fontSize = 12.sp, color = p.soft)
+            Text(title.ifBlank { "Untitled" }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.ink)
+            Text(body, fontSize = (fs + 1).sp, lineHeight = (fs * 1.7f).sp, color = p.ink)
+        }
+        return
+    }
 
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -741,6 +744,7 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
                 CuteChip(if (fav) "★" else "☆", fav) { fav = !fav }
                 CuteChip(if (pinned) "📌 pinned" else "📌", pinned) { pinned = !pinned }
                 CuteChip("✦ more", more) { more = !more }
+                CuteChip("👁 read", false) { saveNow(); reading = true }
                 Text(status, fontSize = 11.sp, color = p.soft)
             }
             Spacer(Modifier.width(8.dp))
@@ -826,7 +830,6 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PetBuddy(app, 46.dp, Modifier.graphicsLayer { translationY = bump.value })
             Text(
                 if (cheer.isNotEmpty()) cheer else "${wordCount(body)} words · ${body.length} chars",
                 fontSize = 11.sp, color = if (cheer.isNotEmpty()) p.ink else p.soft
@@ -1000,6 +1003,13 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
                 CuteChip("large", app.fontSize == 19) { app.updateFontSize(19) }
             }
             Spacer(Modifier.height(10.dp))
+            Text("daily word goal", fontSize = 11.sp, color = p.soft)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(50, 100, 250, 500).forEach { n ->
+                    CuteChip("$n", app.wordGoal == n) { app.updateWordGoal(n) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             CuteField(
                 nick, { nick = it; app.updateNickname(it) }, "nickname (shown on Home, not secret)",
                 Modifier.fillMaxWidth()
@@ -1020,7 +1030,7 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
 
         PixelWindow("sound_and_touch.exe") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Typewriter & coin sounds", Modifier.weight(1f), color = p.ink)
+                Text("Typewriter sounds", Modifier.weight(1f), color = p.ink)
                 Switch(checked = app.soundOn, onCheckedChange = { app.updateSoundOn(it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1038,7 +1048,6 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CuteButton("▶ keys", { Sfx.key() })
                 CuteButton("▶ return", { Sfx.carriageReturn() })
-                CuteButton("▶ coin", { Sfx.play(Sfx.COIN) })
             }
         }
 
@@ -1076,7 +1085,7 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
 
         PixelWindow("backup.exe") {
             Text(
-                "Your backup stays encrypted with your passphrases (it includes your coins and pet). Keep it somewhere safe. " +
+                "Your backup stays encrypted with your passphrases. Keep it somewhere safe. " +
                     "Importing replaces everything currently in the app.",
                 fontSize = 12.sp, color = p.soft
             )
@@ -1097,7 +1106,7 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
         PixelWindow("privacy_notes.txt") {
             Text(
                 "• No internet permission, accounts, ads or tracking.\n" +
-                    "• Entries, coins and your pet are encrypted (AES-256-GCM) with keys from your passphrases. " +
+                    "• Entries are encrypted (AES-256-GCM) with keys from your passphrases. " +
                     "The two locks use different keys.\n" +
                     "• Forgotten passphrases cannot be recovered. There is no backdoor.\n" +
                     "• Protects against casual access and a lost locked phone. It cannot protect against " +
@@ -1123,7 +1132,7 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmImport = false },
             title = { Text("Replace everything?") },
-            text = { Text("Importing a backup replaces ALL current entries, coins and pet. Export a backup first if unsure.") },
+            text = { Text("Importing a backup replaces ALL current entries. Export a backup first if unsure.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmImport = false
