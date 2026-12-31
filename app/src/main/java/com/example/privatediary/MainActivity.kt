@@ -1,5 +1,6 @@
 package com.example.privatediary
 
+import androidx.compose.ui.draw.shadow
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -209,8 +210,8 @@ fun Dock(tab: Int, onTab: (Int) -> Unit, onNew: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+            .shadow(10.dp, shape)
             .clip(shape)
-            .border(1.dp, p.border.copy(alpha = 0.35f), shape)
             .background(p.card)
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -219,7 +220,7 @@ fun Dock(tab: Int, onTab: (Int) -> Unit, onNew: () -> Unit) {
         DockItem(Ic.BOOK, "Diary", tab == 1) { onTab(1) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(50.dp).clip(CircleShape).background(p.accent).bouncyClick { onNew() },
+                Modifier.size(54.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(p.accent).bouncyClick { onNew() },
                 contentAlignment = Alignment.Center
             ) {
                 LineIcon(Ic.PEN, if (p.dark) p.bg else p.card, 24.dp, "New page")
