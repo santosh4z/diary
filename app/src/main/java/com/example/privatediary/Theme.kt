@@ -2,6 +2,7 @@
 
 package com.example.privatediary
 
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
@@ -77,11 +78,11 @@ val Palettes = listOf(
     ),
     Palette(
         "Paper & Ink",
-        Color(0xFFF7F1E5), Color(0xFFF1E8D6), Color(0xFFFFFCF5),
+        Color(0xFFF5F0E8), Color(0xFFEEE7DB), Color(0xFFFFFDF9),
         Color(0xFFE9DCC3), Color(0xFF4A3B2A),
-        Color(0xFF2E2A25), Color(0xFF8A7F70),
-        Color(0xFFC8553D), Color(0xFFE8B86D),
-        Color(0xFF6B5B45), false, true
+        Color(0xFF29241F), Color(0xFF80756A),
+        Color(0xFFB0503A), Color(0xFFF2DCBB),
+        Color(0xFF8A7760), false, true
     ),
     Palette(
         "Ink Night",
@@ -122,7 +123,7 @@ val LocalPalette = staticCompositionLocalOf { Palettes[0] }
 fun onAccent(p: Palette): Color =
     if (p.dark) Color(0xFF1E1B3A) else if (p.paper) Color(0xFF2E2A25) else Color(0xFF4A2A55)
 
-private val mono = FontFamily.Serif
+private val mono = FontFamily.SansSerif
 
 private val base = Typography()
 val cuteTypography = Typography(
@@ -299,14 +300,13 @@ fun Panel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
-        modifier.fillMaxWidth().clip(shape).border(1.dp, p.border.copy(alpha = 0.3f), shape)
-            .background(p.card).padding(16.dp)
+        modifier.fillMaxWidth().shadow(3.dp, shape).clip(shape).background(p.card).padding(18.dp)
     ) {
         if (title.isNotEmpty()) {
             SectionLabel(title)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
         }
         content()
     }
@@ -321,7 +321,7 @@ fun CuteButton(
     icon: String? = null
 ) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(50)
     val fg = if (p.dark) Color(0xFF15131C) else Color.White
     val fill = if (p.accent.red + p.accent.green + p.accent.blue > 2.0f) onAccent(p) else fg
     Row(
@@ -343,7 +343,7 @@ fun CuteButton(
 @Composable
 fun CuteChip(text: String, selected: Boolean, icon: String? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(50)
     val fg = if (selected) onAccent(p) else p.ink
     Row(
         Modifier
@@ -364,7 +364,7 @@ fun CuteChip(text: String, selected: Boolean, icon: String? = null, onClick: () 
 @Composable
 fun IconChip(icon: String, label: String, selected: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(50)
     Box(
         Modifier.bouncyClick(onClick = onClick).clip(shape)
             .background(if (selected) p.accent2 else p.card)
@@ -393,7 +393,10 @@ fun PixelBar(fraction: Float, modifier: Modifier = Modifier) {
 @Composable
 fun SectionLabel(text: String) {
     val p = LocalPalette.current
-    Text(text, color = p.soft, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    Text(
+        text.uppercase(), color = p.soft, fontSize = 11.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp
+    )
 }
 
 @Composable
