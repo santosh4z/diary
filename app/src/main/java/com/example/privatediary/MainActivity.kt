@@ -7,7 +7,7 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,6 +96,8 @@ fun App(state: AppState) {
                 LockScreen("Private Diary", "Lock 1 · your diary passphrase", state.main)
             } else {
                 MainUi(state)
+                ShakeToLock(state)
+                Celebrate(state)
             }
         }
     }
@@ -128,7 +130,11 @@ fun MainUi(app: AppState) {
         } else {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    Crossfade(targetState = tab, animationSpec = tween(250), label = "tabs") { t ->
+                    AnimatedContent(targetState = tab, label = "tabs", transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(tween(320)) { it / 3 * dir } + fadeIn(tween(320))) togetherWith
+                            (slideOutHorizontally(tween(320)) { -it / 3 * dir } + fadeOut(tween(200)))
+                    }) { t ->
                         when (t) {
                             0 -> HomeScreen(
                                 app,
