@@ -37,6 +37,8 @@ fun LockScreen(title: String, subtitle: String, space: SpaceState) {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val creating = !space.isSetUp
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var finger by remember { mutableStateOf(title == "Private Diary" && Finger.isOn(ctx)) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -96,6 +98,22 @@ fun LockScreen(title: String, subtitle: String, space: SpaceState) {
                     }
                 }
             )
+            if (finger && !creating) {
+                Spacer(Modifier.height(10.dp))
+                CuteButton("Unlock with fingerprint", {
+                    Finger.ask(ctx, null) { saved ->
+                        if (saved != null) scope.launch {
+                            busy = true
+                            if (!space.unlock(saved.toCharArray())) {
+                                Finger.off(ctx)
+                                finger = false
+                                busy = false
+                                msg = "Passphrase changed. Enable fingerprint again in Settings."
+                            }
+                        }
+                    }
+                })
+            }
         }
     }
 }
