@@ -59,7 +59,10 @@ data class Entry(
     val trashed: Boolean = false,
     val revealAt: Long = 0L,
     val created: Long = System.currentTimeMillis(),
-    val updated: Long = created
+    val updated: Long = created,
+    val weather: String = "",
+    val place: String = "",
+    val rating: Int = 0
 ) {
     fun toJson(): String = JSONObject().apply {
         put("id", id)
@@ -74,6 +77,9 @@ data class Entry(
         put("revealAt", revealAt)
         put("created", created)
         put("updated", updated)
+        put("weather", weather)
+        put("place", place)
+        put("rating", rating)
     }.toString()
 
     companion object {
@@ -93,7 +99,10 @@ data class Entry(
                 trashed = o.optBoolean("trashed"),
                 revealAt = o.optLong("revealAt"),
                 created = o.getLong("created"),
-                updated = o.optLong("updated")
+                updated = o.optLong("updated"),
+                weather = o.optString("weather"),
+                place = o.optString("place"),
+                rating = o.optInt("rating")
             )
         }
     }
@@ -276,7 +285,23 @@ object Backup {
             tmpDir.deleteRecursively()
             return false
         }
-        root.deleteRecursively()
-        return base.renameTo(root)
+        // Keep the current diary until the restored one is safely in place.
+        val old = previous(root)
+        old.deleteRecursively()
+        if (root.exists() && !root.renameTo(old)) return false
+        if (!base.renameTo(root)) {
+            old.renameTo(root)
+            return false
+        }
+        old.deleteRecursively()
+        return true
+    }
+
+    private fun previous(root: File) = File(root.parentFile, root.name + "_previous")
+
+    /** Call at startup: brings the old diary back if a restore was interrupted. */
+    fun recover(root: File) {
+        val old = previous(root)
+        if (!root.exists() && old.exists()) old.renameTo(root)
     }
 }
