@@ -103,6 +103,8 @@ fun HomeScreen(
             )
         }
 
+        Toolbox(app)
+
         Panel("How do you feel?") {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
