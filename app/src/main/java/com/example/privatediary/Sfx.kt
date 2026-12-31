@@ -19,14 +19,12 @@ object Sfx {
     const val BACK = 2
     const val DING = 3
     const val POP = 4
-    const val COIN = 5
-    const val LEVEL = 6
-    const val RATCHET = 7
+    const val RATCHET = 5
 
     private const val SR = 22050
     private val rnd = Random(7)
     private var pool: SoundPool? = null
-    private val ids = IntArray(8)
+    private val ids = IntArray(6)
     var enabled = true
     var volume = 0.7f
 
@@ -39,7 +37,7 @@ object Sfx {
         val sp = SoundPool.Builder().setMaxStreams(10).setAudioAttributes(attrs).build()
         val sounds = listOf(
             keySound(), spaceSound(), backSound(), dingSound(),
-            popSound(), coinSound(), levelSound(), ratchetSound()
+            popSound(), ratchetSound()
         )
         sounds.forEachIndexed { i, pcm ->
             val f = File(ctx.cacheDir, "sfx_$i.wav")
@@ -108,26 +106,6 @@ object Sfx {
 
     private fun popSound() = gen(90) { t ->
         tone(500.0 + 2500.0 * t, t) * exp(-t * 50) * 0.55
-    }
-
-    private fun coinSound() = gen(700) { t ->
-        val fade = minOf(1.0, (0.075 - t) / 0.012)
-        val a = if (t < 0.075) tone(988.0, t) * exp(-t * 10) * 0.6 * fade else 0.0
-        val u = t - 0.075
-        val b = if (u >= 0) {
-            (tone(1319.0, u) * 0.55 + tone(2638.0, u) * 0.2 + tone(3957.0, u) * 0.08) *
-                exp(-u * 6.5) * (1 - exp(-u * 1500))
-        } else 0.0
-        a + b
-    }
-
-    private val arp = doubleArrayOf(523.25, 659.25, 783.99, 1046.5)
-
-    private fun levelSound() = gen(800) { t ->
-        val k = minOf((t / 0.09).toInt(), 3)
-        val lt = t - k * 0.09
-        (tone(arp[k], lt) * 0.5 + tone(arp[k] * 2, lt) * 0.15) *
-            exp(-lt * (if (k == 3) 4.0 else 14.0)) * (1 - exp(-lt * 1500))
     }
 
     private fun ratchetSound() = gen(230) { t ->
