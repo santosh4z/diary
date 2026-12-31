@@ -3,6 +3,7 @@ package com.example.privatediary
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
@@ -20,12 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,7 +90,7 @@ fun App(state: AppState) {
     val p = LocalPalette.current
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = p.ink) {
         Box(Modifier.fillMaxSize()) {
-            DreamBackground(state.animBg)
+            DiaryBackground(state.ruledPaper)
             if (!state.main.unlocked) {
                 LockScreen("Private Diary", "Lock 1 · your diary passphrase", state.main)
             } else {
@@ -116,6 +112,10 @@ fun MainUi(app: AppState) {
     LaunchedEffect(Unit) { File(app.root, "main/game.dat").delete() }
     // Leaving the Private tab locks it again.
     LaunchedEffect(tab) { if (tab != 3) app.priv.lock() }
+    val journal = remember { JournalState() }
+    val privateJournal = remember(app.priv.unlocked) { JournalState() }
+    // The system back button returns to Home before leaving the app.
+    BackHandler(enabled = editing == null && tab != 0) { tab = 0 }
 
     fun open(space: SpaceState, e: Entry) {
         if (isSealed(e)) sealedAsk = Pair(space, e) else editing = EditTarget(space, e)
@@ -137,24 +137,21 @@ fun MainUi(app: AppState) {
                                 { tab = 2 }
                             )
                             1 -> DiaryHub(
-                                app.main,
+                                app, journal,
                                 { editing = EditTarget(app.main, it) },
                                 { open(app.main, it) }
                             )
-                            2 -> InsightsScreen(app)
+                            2 -> InsightsScreen(app) { open(app.main, it) }
                             3 -> if (app.priv.unlocked) {
                                 Column(Modifier.fillMaxSize()) {
                                     Row(
                                         Modifier.fillMaxWidth().padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            "🔒 Private Space ✦", Modifier.weight(1f),
-                                            fontSize = 16.sp, color = p.ink
-                                        )
-                                        CuteChip("lock now", false) { app.priv.lock() }
+                                        Text("Private Space", Modifier.weight(1f), fontSize = 18.sp, color = p.ink)
+                                        CuteChip("Lock now", false, Ic.LOCK) { app.priv.lock() }
                                     }
-                                    JournalScreen(app.priv) { open(app.priv, it) }
+                                    JournalScreen(app, app.priv, privateJournal) { open(app.priv, it) }
                                 }
                             } else {
                                 LockScreen("Private Space", "Lock 2 · a different passphrase", app.priv)
@@ -174,7 +171,7 @@ fun MainUi(app: AppState) {
     if (ask != null) {
         AlertDialog(
             onDismissRequest = { sealedAsk = null },
-            title = { Text("💌 Sealed letter") },
+            title = { Text("Sealed letter") },
             text = { Text("This letter opens on ${fmtDay(ask.second.revealAt)}. Open it early? That unseals it.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -192,64 +189,43 @@ fun MainUi(app: AppState) {
 @Composable
 fun RowScope.DockItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val sel by animateFloatAsState(
-        if (selected) 1f else 0f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "dock"
-    )
+    val sel by animateFloatAsState(if (selected) 1f else 0f, tween(200), label = "dock")
     Column(
         Modifier.weight(1f)
-            .clip(RoundedCornerShape(18.dp))
-            .background(p.accent2.copy(alpha = (0.55f * sel).coerceIn(0f, 1f)))
+            .clip(RoundedCornerShape(16.dp))
+            .background(p.accent.copy(alpha = 0.14f * sel))
             .bouncyClick { onClick() }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, fontSize = 20.sp, modifier = Modifier.graphicsLayer { scaleX = 1f + 0.2f * sel; scaleY = 1f + 0.2f * sel })
-        Text(label, fontSize = 9.sp, color = p.ink.copy(alpha = (0.55f + 0.45f * sel).coerceIn(0f, 1f)))
+        LineIcon(icon, if (selected) p.accent else p.soft, 22.dp, label)
+        Text(label, fontSize = 10.sp, color = if (selected) p.ink else p.soft)
     }
 }
 
 @Composable
 fun Dock(tab: Int, onTab: (Int) -> Unit, onNew: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(28.dp)
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        1f, 1.08f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
-    )
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .drawBehind {
-                    val o = 4.dp.toPx()
-                    drawRoundRect(
-                        p.border.copy(alpha = 0.35f),
-                        topLeft = Offset(o, o), size = size, cornerRadius = CornerRadius(28.dp.toPx())
-                    )
-                }
-                .clip(shape)
-                .border(2.dp, p.border, shape)
-                .background(Brush.horizontalGradient(listOf(p.card.copy(alpha = 0.97f), p.bar.copy(alpha = 0.9f))))
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DockItem("🏠", "home", tab == 0) { onTab(0) }
-            DockItem("📖", "diary", tab == 1) { onTab(1) }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.offset(y = (-10).dp).size(54.dp)
-                        .graphicsLayer { scaleX = pulse; scaleY = pulse }
-                        .clip(CircleShape)
-                        .border(3.dp, p.border, CircleShape)
-                        .background(Brush.linearGradient(listOf(p.accent2, p.accent)))
-                        .bouncyClick { onNew() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("✎", fontSize = 24.sp, color = onAccent(p))
-                }
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+            .clip(shape)
+            .border(1.dp, p.border.copy(alpha = 0.35f), shape)
+            .background(p.card)
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        DockItem(Ic.HOME, "Home", tab == 0) { onTab(0) }
+        DockItem(Ic.BOOK, "Diary", tab == 1) { onTab(1) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(50.dp).clip(CircleShape).background(p.accent).bouncyClick { onNew() },
+                contentAlignment = Alignment.Center
+            ) {
+                LineIcon(Ic.PEN, if (p.dark) p.bg else p.card, 24.dp, "New page")
             }
-            DockItem("📊", "insights", tab == 2) { onTab(2) }
-            DockItem("🔒", "private", tab == 3) { onTab(3) }
         }
+        DockItem(Ic.CHART, "Insights", tab == 2) { onTab(2) }
+        DockItem(Ic.LOCK, "Private", tab == 3) { onTab(3) }
     }
 }
