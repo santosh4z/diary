@@ -15,6 +15,7 @@ class SpaceState(val vault: Vault) {
 
     suspend fun setup(p: CharArray) {
         withContext(Dispatchers.Default) { vault.setup(p) }
+        p.fill(' ')
         isSetUp = true
         entries = emptyList()
         unlocked = true
@@ -22,6 +23,7 @@ class SpaceState(val vault: Vault) {
 
     suspend fun unlock(p: CharArray): Boolean {
         val ok = withContext(Dispatchers.Default) { vault.unlock(p) }
+        p.fill(' ')
         if (ok) {
             entries = withContext(Dispatchers.Default) { vault.loadAll() }.sortedByDescending { it.created }
             unlocked = true
@@ -57,6 +59,10 @@ class SpaceState(val vault: Vault) {
         entries = entries.filter { !it.trashed }
     }
 
+    fun restoreTrash() {
+        entries.filter { it.trashed }.forEach { save(it.copy(trashed = false)) }
+    }
+
     fun afterImport() {
         lock()
         isSetUp = vault.isSetUp()
@@ -69,6 +75,7 @@ class AppState(ctx: Context) {
     val importTmp = File(ctx.filesDir, "diary_import")
 
     private val recovered = run {
+        Backup.recover(root)
         Vault.recover(File(root, "main"))
         Vault.recover(File(root, "private"))
     }
@@ -76,7 +83,6 @@ class AppState(ctx: Context) {
     val main = SpaceState(Vault(File(root, "main")))
     val priv = SpaceState(Vault(File(root, "private")))
     var skipNextLock = false
-    var promptTyped = false
     var flushHook: (() -> Unit)? = null
 
     var timeoutSec by mutableStateOf(prefs.getInt("timeout", 30))
@@ -85,7 +91,23 @@ class AppState(ctx: Context) {
         private set
     var fontSize by mutableStateOf(prefs.getInt("font", 16))
         private set
+    var fontStyle by mutableStateOf(prefs.getInt("face", 0))
+        private set
+    var lineSpacing by mutableStateOf(prefs.getInt("spacing", 1))
+        private set
+    var wordGoal by mutableStateOf(prefs.getInt("goal", 100))
+        private set
     var showPrompt by mutableStateOf(prefs.getBoolean("prompt", true))
+        private set
+    var showQuote by mutableStateOf(prefs.getBoolean("quote", true))
+        private set
+    var hidePreviews by mutableStateOf(prefs.getBoolean("hide", false))
+        private set
+    var compactList by mutableStateOf(prefs.getBoolean("compact", false))
+        private set
+    var weekStartsSunday by mutableStateOf(prefs.getBoolean("sunday", false))
+        private set
+    var ruledPaper by mutableStateOf(prefs.getBoolean("ruled", true))
         private set
     var secure by mutableStateOf(prefs.getBoolean("secure", true))
         private set
@@ -97,9 +119,7 @@ class AppState(ctx: Context) {
         private set
     var haptics by mutableStateOf(prefs.getBoolean("haptics", true))
         private set
-    var animBg by mutableStateOf(prefs.getBoolean("animbg", true))
-        private set
-    var wordGoal by mutableStateOf(prefs.getInt("goal", 100))
+    var lastBackup by mutableStateOf(prefs.getLong("backup", 0L))
         private set
 
     init {
@@ -115,17 +135,30 @@ class AppState(ctx: Context) {
         }
     }
 
-    fun updateWordGoal(v: Int) { wordGoal = v; prefs.edit().putInt("goal", v).apply() }
-    fun setTimeout(v: Int) { timeoutSec = v; prefs.edit().putInt("timeout", v).apply() }
-    fun setTheme(v: Int) { themeIdx = v; prefs.edit().putInt("theme", v).apply() }
-    fun updateFontSize(v: Int) { fontSize = v; prefs.edit().putInt("font", v).apply() }
-    fun updateShowPrompt(v: Boolean) { showPrompt = v; prefs.edit().putBoolean("prompt", v).apply() }
-    fun updateSecure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
+    private fun put(key: String, v: Int) { prefs.edit().putInt(key, v).apply() }
+    private fun put(key: String, v: Boolean) { prefs.edit().putBoolean(key, v).apply() }
+
+    fun setTimeout(v: Int) { timeoutSec = v; put("timeout", v) }
+    fun setTheme(v: Int) { themeIdx = v; put("theme", v) }
+    fun updateFontSize(v: Int) { fontSize = v; put("font", v) }
+    fun updateFontStyle(v: Int) { fontStyle = v; put("face", v) }
+    fun updateLineSpacing(v: Int) { lineSpacing = v; put("spacing", v) }
+    fun updateWordGoal(v: Int) { wordGoal = v; put("goal", v) }
+    fun updateShowPrompt(v: Boolean) { showPrompt = v; put("prompt", v) }
+    fun updateShowQuote(v: Boolean) { showQuote = v; put("quote", v) }
+    fun updateHidePreviews(v: Boolean) { hidePreviews = v; put("hide", v) }
+    fun updateCompactList(v: Boolean) { compactList = v; put("compact", v) }
+    fun updateWeekStart(v: Boolean) { weekStartsSunday = v; put("sunday", v) }
+    fun updateRuledPaper(v: Boolean) { ruledPaper = v; put("ruled", v) }
+    fun updateSecure(v: Boolean) { secure = v; put("secure", v) }
     fun updateNickname(v: String) { nickname = v; prefs.edit().putString("nick", v).apply() }
-    fun updateSoundOn(v: Boolean) { soundOn = v; prefs.edit().putBoolean("sound", v).apply(); applySound() }
-    fun updateSoundVol(v: Int) { soundVol = v; prefs.edit().putInt("vol", v).apply(); applySound() }
-    fun updateHaptics(v: Boolean) { haptics = v; prefs.edit().putBoolean("haptics", v).apply() }
-    fun updateAnimBg(v: Boolean) { animBg = v; prefs.edit().putBoolean("animbg", v).apply() }
+    fun updateSoundOn(v: Boolean) { soundOn = v; put("sound", v); applySound() }
+    fun updateSoundVol(v: Int) { soundVol = v; put("vol", v); applySound() }
+    fun updateHaptics(v: Boolean) { haptics = v; put("haptics", v) }
+    fun markBackup() {
+        lastBackup = System.currentTimeMillis()
+        prefs.edit().putLong("backup", lastBackup).apply()
+    }
 
     fun lockAll() {
         main.lock()
