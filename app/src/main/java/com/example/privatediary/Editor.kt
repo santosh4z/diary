@@ -444,6 +444,8 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
             }
         }
 
+        if (!focus) VoiceRow(app, body.text) { insert(it) }
+
         BasicTextField(
             value = body,
             onValueChange = { type(it) },
