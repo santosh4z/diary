@@ -133,7 +133,7 @@ fun JournalScreen(app: AppState, space: SpaceState, ui: JournalState, onOpen: (E
                 CuteChip("Empty trash", false, Ic.TRASH) { confirmEmpty = true }
             }
         }
-        if (list.isEmpty()) Text("No pages here yet.", Modifier.padding(16.dp), color = p.soft)
+        if (list.isEmpty()) EmptyState("No pages here", "Write a new page or clear your filters.")
         LazyColumn(Modifier.weight(1f), state = ui.list) {
             groups.forEach { (month, group) ->
                 item(key = "header-$month") {
