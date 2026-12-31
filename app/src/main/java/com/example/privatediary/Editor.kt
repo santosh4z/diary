@@ -2,6 +2,7 @@
 
 package com.example.privatediary
 
+import androidx.compose.ui.draw.shadow
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -279,7 +280,7 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
                 Text(fmt(createdAt), Modifier.weight(1f), fontSize = 12.sp, color = p.soft)
                 moodOf(mood)?.let { MoodFace(it, 30.dp) }
             }
-            Text(title.ifBlank { "Untitled" }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.ink)
+            Text(title.ifBlank { "Untitled" }, fontSize = 30.sp, lineHeight = 36.sp, fontFamily = face, fontWeight = FontWeight.Bold, color = p.ink)
             val lines = body.text.split("\n")
             lines.forEachIndexed { i, line ->
                 if (line.startsWith("☐ ") || line.startsWith("☑ ")) {
@@ -449,7 +450,11 @@ fun EditorScreen(app: AppState, space: SpaceState, initial: Entry?, onClose: () 
             textStyle = writing,
             cursorBrush = SolidColor(p.accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .shadow(3.dp, RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(p.card)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             decorationBox = { field ->
                 Box(Modifier.fillMaxSize()) {
                     if (body.text.isEmpty()) Text("Start writing…", style = writing, color = p.soft)
