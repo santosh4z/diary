@@ -224,6 +224,8 @@ fun SettingsScreen(app: AppState, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
+            FingerSetting(app.main)
+            Spacer(Modifier.height(10.dp))
             CuteButton("Lock now", { app.lockAll() }, icon = Ic.LOCK)
         }
 
