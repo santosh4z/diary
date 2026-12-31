@@ -6,9 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -457,56 +455,4 @@ fun CuteField(
         keyboardOptions = if (password) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
         modifier = modifier
     )
-}
-
-// ---------- coin reward toast ----------
-
-@Composable
-fun RewardHost(app: AppState) {
-    val p = LocalPalette.current
-    val current = app.toasts.firstOrNull()
-    var visible by remember { mutableStateOf(false) }
-
-    LaunchedEffect(current) {
-        if (current != null) {
-            Sfx.play(if (current.levelUp) Sfx.LEVEL else Sfx.COIN)
-            visible = true
-            delay(2300)
-            visible = false
-            delay(400)
-            app.popToast()
-        }
-    }
-
-    Box(Modifier.fillMaxSize().padding(top = 56.dp), contentAlignment = Alignment.TopCenter) {
-        AnimatedVisibility(
-            visible = visible && current != null,
-            enter = fadeIn(tween(250)) +
-                slideInVertically(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) { -it },
-            exit = fadeOut(tween(300)) + slideOutVertically(tween(300)) { -it }
-        ) {
-            val spin by rememberInfiniteTransition(label = "toastcoin").animateFloat(
-                0f, 360f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "spin"
-            )
-            val shape = RoundedCornerShape(50)
-            Row(
-                Modifier.clip(shape).border(2.dp, p.border, shape).background(p.card)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    if (current?.levelUp == true) "🎉" else "🪙",
-                    fontSize = 26.sp,
-                    modifier = Modifier.graphicsLayer { rotationY = spin; cameraDistance = 14f * density }
-                )
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(current?.label ?: "", fontSize = 12.sp, color = p.soft)
-                    if ((current?.coins ?: 0) > 0) {
-                        Text("+${current?.coins} coins", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
-                    }
-                }
-            }
-        }
-    }
 }
