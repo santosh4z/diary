@@ -83,6 +83,7 @@ fun MoreTools(app: AppState) {
                 runCatching { LocalDate.parse(text).toEpochDay() - LocalDate.now().toEpochDay() }.getOrNull()
                     ?.let { Text("$it days to go", fontSize = 24.sp, color = p.ink) }
             }
+            else -> {}
         }
     }
 }
