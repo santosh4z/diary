@@ -73,7 +73,7 @@ fun VoiceRow(app: AppState, text: String, onSpoken: (String) -> Unit) {
 
 /** A small encrypted checklist. */
 @Composable
-private fun SavedList(app: AppState, file: String, hint: String, defaults: String = "") {
+fun SavedList(app: AppState, file: String, hint: String, defaults: String = "") {
     var items by remember(file) {
         mutableStateOf((app.main.vault.loadBlob(file) ?: defaults).split("\n").filter { it.isNotBlank() })
     }
@@ -140,7 +140,7 @@ fun Toolbox(app: AppState) {
     var open by remember { mutableStateOf("") }
     Panel("Toolbox") {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Habits", "Gratitude jar", "Bucket list", "Breathe", "Worry shredder", "5 min sprint").forEach {
+            listOf("Habits", "Gratitude jar", "Bucket list", "Breathe", "Worry shredder", "5 min sprint", "More").forEach {
                 CuteChip(it, open == it) { open = if (open == it) "" else it }
             }
         }
@@ -151,6 +151,7 @@ fun Toolbox(app: AppState) {
             "Breathe" -> Breathe()
             "Worry shredder" -> Shredder()
             "5 min sprint" -> Sprint()
+            "More" -> MoreTools(app)
         }
     }
 }
