@@ -283,7 +283,7 @@ fun Panel(
     val p = LocalPalette.current
     val shape = RoundedCornerShape(22.dp)
     Column(
-        modifier.fillMaxWidth().shadow(3.dp, shape).clip(shape).background(p.card).padding(18.dp)
+        modifier.fillMaxWidth().popIn().shadow(8.dp, shape).clip(shape).background(p.card.copy(alpha = 0.9f)).shimmer(p.accent, p.accent2).padding(18.dp)
     ) {
         if (title.isNotEmpty()) {
             SectionLabel(title)
@@ -365,7 +365,7 @@ fun PixelBar(fraction: Float, modifier: Modifier = Modifier) {
             .border(2.dp, p.border, shape).background(p.bg)
     ) {
         Box(
-            Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
+            Modifier.fillMaxWidth(animateFloatAsState(fraction.coerceIn(0f, 1f), tween(900), label = "bar").value).fillMaxHeight()
                 .background(Brush.horizontalGradient(listOf(p.accent2, p.accent)))
         )
     }
