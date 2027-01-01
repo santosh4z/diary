@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
@@ -90,7 +91,7 @@ class EditTarget(val space: SpaceState, val entry: Entry?)
 fun App(state: AppState) {
     val p = LocalPalette.current
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = p.ink) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().tapSparkles(p.accent)) {
             DiaryBackground(state.ruledPaper)
             if (!state.main.unlocked) {
                 LockScreen("Private Diary", "Lock 1 · your diary passphrase", state.main)
@@ -205,7 +206,9 @@ fun RowScope.DockItem(icon: String, label: String, selected: Boolean, onClick: (
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        LineIcon(icon, if (selected) p.accent else p.soft, 22.dp, label)
+        Box(Modifier.graphicsLayer { scaleX = 1f + 0.25f * sel; scaleY = 1f + 0.25f * sel; translationY = -4f * sel }) {
+            LineIcon(icon, if (selected) p.accent else p.soft, 22.dp, label)
+        }
         Text(label, fontSize = 10.sp, color = if (selected) p.ink else p.soft)
     }
 }
@@ -226,7 +229,7 @@ fun Dock(tab: Int, onTab: (Int) -> Unit, onNew: () -> Unit) {
         DockItem(Ic.BOOK, "Diary", tab == 1) { onTab(1) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(54.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(p.accent).bouncyClick { onNew() },
+                Modifier.size(54.dp).floating().shadow(6.dp, CircleShape).clip(CircleShape).background(p.accent).bouncyClick { onNew() },
                 contentAlignment = Alignment.Center
             ) {
                 LineIcon(Ic.PEN, if (p.dark) p.bg else p.card, 24.dp, "New page")
