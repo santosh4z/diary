@@ -49,7 +49,7 @@ fun LockScreen(title: String, subtitle: String, space: SpaceState) {
             painterResource(R.drawable.logo),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(128.dp).shadow(10.dp, CircleShape).clip(CircleShape).border(4.dp, p.card, CircleShape)
+            modifier = Modifier.size(128.dp).floating().shadow(10.dp, CircleShape).clip(CircleShape).border(4.dp, p.card, CircleShape)
         )
         Spacer(Modifier.height(12.dp))
         Text(title, fontSize = 30.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = p.ink)
@@ -98,20 +98,24 @@ fun LockScreen(title: String, subtitle: String, space: SpaceState) {
                     }
                 }
             )
-            if (finger && !creating) {
+            if (title == "Private Diary" && !creating) {
                 Spacer(Modifier.height(10.dp))
-                CuteButton("Unlock with fingerprint", {
-                    Finger.ask(ctx, null) { saved ->
-                        if (saved != null) scope.launch {
-                            busy = true
-                            if (!space.unlock(saved.toCharArray())) {
-                                Finger.off(ctx)
-                                finger = false
-                                busy = false
-                                msg = "Passphrase changed. Enable fingerprint again in Settings."
-                            }
+                CuteButton(if (finger) "Unlock with fingerprint" else "Set up fingerprint", enabled = !busy, onClick = {
+                    fun use(secret: String) = scope.launch {
+                        busy = true
+                        if (!space.unlock(secret.toCharArray())) {
+                            Finger.off(ctx); finger = false; busy = false
+                            msg = "Passphrase changed. Set up fingerprint again."
                         }
                     }
+                    if (finger) Finger.ask(ctx, null) { if (it != null) use(it) else { msg = Finger.error }; Unit }
+                    else if (pass.isEmpty()) msg = "Type your passphrase above once, then tap Set up fingerprint."
+                    else if (!space.vault.unlock(pass.toCharArray())) msg = "Wrong passphrase."
+                    else Finger.ask(ctx, pass) {
+                        if (it != null) { finger = true; use(it) }
+                        else { space.lock(); msg = "Fingerprint not set up: " + Finger.error }
+                    }
+                    Unit
                 })
             }
         }
