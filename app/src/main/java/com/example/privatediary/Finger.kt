@@ -29,6 +29,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Stores the Lock 1 passphrase, encrypted by a key that only your fingerprint opens. */
 object Finger {
+    var error = ""
     private fun prefs(c: Context) = c.getSharedPreferences("finger", 0)
     fun isOn(c: Context) = prefs(c).contains("data")
     fun off(c: Context) = prefs(c).edit().clear().apply()
@@ -44,6 +45,7 @@ object Finger {
     /** Pass a passphrase to turn fingerprint on, or null to read it back. */
     fun ask(c: Context, save: String?, done: (String?) -> Unit) {
         if (Build.VERSION.SDK_INT < 28) return done(null)
+        error = ""
         try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             if (save != null) cipher.init(Cipher.ENCRYPT_MODE, newKey()) else {
@@ -52,6 +54,7 @@ object Finger {
                 cipher.init(Cipher.DECRYPT_MODE, ks.getKey("finger", null) as SecretKey, GCMParameterSpec(128, iv))
             }
             BiometricPrompt.Builder(c).setTitle("Private Diary")
+                .apply { if (Build.VERSION.SDK_INT >= 30) setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG) }
                 .setNegativeButton("Cancel", c.mainExecutor) { _, _ -> done(null) }
                 .build()
                 .authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), c.mainExecutor,
@@ -68,11 +71,11 @@ object Finger {
                                 } else done(String(ci.doFinal(Base64.decode(prefs(c).getString("data", ""), 0))))
                             } catch (e: Exception) { done(null) }
                         }
-                        override fun onAuthenticationError(code: Int, msg: CharSequence) = done(null)
+                        override fun onAuthenticationError(code: Int, msg: CharSequence) { error = msg.toString(); done(null) }
                     })
         } catch (e: Exception) {
             // Key is invalid (for example a new fingerprint was added) or none is enrolled.
-            off(c); done(null)
+            error = e.message ?: e.javaClass.simpleName; off(c); done(null)
         }
     }
 }
